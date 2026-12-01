@@ -3,11 +3,11 @@ import 'package:go_router/go_router.dart';
 
 import '../core/layout/responsive.dart';
 
-/// Kerangka navigasi adaptif (§3.6, §6):
-/// - mobile (<600 px): NavigationBar;
-/// - web/lebar (>=600 px): NavigationRail.
+/// Kerangka navigasi adaptif — Minggu 12.
+/// Mobile (<600 px): NavigationBar.
+/// Web (>=600 px): NavigationRail.
 ///
-/// Item navigasi utama tetap: Beranda · Layanan · Panduan (Minggu 3).
+/// Menu utama: Beranda, Layanan, Panduan, dan Riwayat.
 class AdaptiveShell extends StatelessWidget {
   final int selectedIndex;
   final Widget child;
@@ -19,7 +19,12 @@ class AdaptiveShell extends StatelessWidget {
   });
 
   static const _destinations = [
-    (path: '/', label: 'Beranda', icon: Icons.home_outlined, selected: Icons.home),
+    (
+      path: '/',
+      label: 'Beranda',
+      icon: Icons.home_outlined,
+      selected: Icons.home,
+    ),
     (
       path: '/layanan',
       label: 'Layanan',
@@ -32,6 +37,14 @@ class AdaptiveShell extends StatelessWidget {
       icon: Icons.route_outlined,
       selected: Icons.route,
     ),
+
+    // Minggu 12 — Menu Riwayat Kebutuhan.
+    (
+      path: '/riwayat',
+      label: 'Riwayat',
+      icon: Icons.history_outlined,
+      selected: Icons.history,
+    ),
   ];
 
   void _go(BuildContext context, int index) =>
@@ -41,6 +54,7 @@ class AdaptiveShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final lebar = MediaQuery.sizeOf(context).width;
 
+    // Tampilan web atau layar lebar.
     if (lebar >= kResponsiveBreakpoint) {
       return Scaffold(
         body: Row(
@@ -65,6 +79,7 @@ class AdaptiveShell extends StatelessWidget {
       );
     }
 
+    // Tampilan mobile atau layar kecil.
     return Scaffold(
       body: child,
       bottomNavigationBar: NavigationBar(

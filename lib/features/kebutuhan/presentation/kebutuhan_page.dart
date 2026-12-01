@@ -16,13 +16,16 @@ import '../../../domain/entities/kebutuhan_warga.dart';
 ///   (dropdown), pesan (teks multiline);
 /// - **setiap kolom punya validator** dengan pesan yang menyebut kolomnya;
 /// - **pesan status berhasil dan gagal** lewat `SnackBar`;
-/// - **data valid tampil di daftar** di bawah formulir,
+/// - **data valid tampil di halaman riwayat** setelah pengiriman,
 ///   menggunakan Cloud Firestore dan difilter berdasarkan akun warga.
 ///
 /// Halaman ini tidak menyimpan NIK/KK atau dokumen apa pun; hanya nama,
 /// layanan, dan pesan bebas (§1.4 dokumen arsitektur).
 class KebutuhanPage extends ConsumerStatefulWidget {
-  const KebutuhanPage({super.key});
+  final bool riwayat;
+  final String? initialServiceId;
+
+  const KebutuhanPage({super.key, this.riwayat = false, this.initialServiceId});
 
   @override
   ConsumerState<KebutuhanPage> createState() => _KebutuhanPageState();
@@ -40,6 +43,12 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
 
   String? _serviceId;
   bool _mengirim = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _serviceId = widget.initialServiceId;
+  }
 
   @override
   void dispose() {
@@ -102,13 +111,15 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
 
     setState(() => _mengirim = true);
     try {
-      await ref.read(kebutuhanRepositoryProvider).kirim(
+      await ref
+          .read(kebutuhanRepositoryProvider)
+          .kirim(
             namaPemohon: _nama.text,
             serviceId: dipilih.id,
             serviceNama: dipilih.nama,
             pesan: _pesan.text,
           );
-      
+
       if (!mounted) return;
 
       // Kosongkan kolom LALU ganti form dengan instance baru.
@@ -130,6 +141,7 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
           content: Text('Kebutuhan terkirim. Petugas akan menindaklanjuti.'),
         ),
       );
+      context.go('/riwayat');
     } on KebutuhanException catch (e) {
       if (!mounted) return;
       setState(() => _mengirim = false);
@@ -171,15 +183,11 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
 
     if (!mounted) return;
 
-    final namaController =
-        TextEditingController(text: kebutuhan.namaPemohon);
-    final pesanController =
-        TextEditingController(text: kebutuhan.pesan);
+    final namaController = TextEditingController(text: kebutuhan.namaPemohon);
+    final pesanController = TextEditingController(text: kebutuhan.pesan);
     final formKey = GlobalKey<FormState>();
 
-    String? serviceId = layanan.any(
-      (s) => s.id == kebutuhan.serviceId,
-    )
+    String? serviceId = layanan.any((s) => s.id == kebutuhan.serviceId)
         ? kebutuhan.serviceId
         : null;
 
@@ -225,9 +233,7 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
                           onChanged: menyimpan
                               ? null
                               : (nilai) {
-                                  setDialogState(
-                                    () => serviceId = nilai,
-                                  );
+                                  setDialogState(() => serviceId = nilai);
                                 },
                           validator: _validasiLayanan,
                         ),
@@ -257,8 +263,7 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
                   onPressed: menyimpan
                       ? null
                       : () async {
-                          if (!(formKey.currentState?.validate() ??
-                              false)) {
+                          if (!(formKey.currentState?.validate() ?? false)) {
                             return;
                           }
 
@@ -285,15 +290,12 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
                             ref.invalidate(daftarKebutuhanProvider);
 
                             Navigator.pop(dialogContext, true);
-                          
-} catch (e) {
-  if (!mounted || !dialogContext.mounted) return;
+                          } catch (e) {
+                            if (!mounted || !dialogContext.mounted) return;
 
-  setDialogState(() => menyimpan = false);
+                            setDialogState(() => menyimpan = false);
 
-
-                            ScaffoldMessenger.of(dialogContext)
-                                .showSnackBar(
+                            ScaffoldMessenger.of(dialogContext).showSnackBar(
                               SnackBar(
                                 content: Text(
                                   e is KebutuhanException
@@ -309,9 +311,7 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
                       ? const SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                          ),
+                          child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Text('Simpan Perubahan'),
                 ),
@@ -329,9 +329,7 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
 
     if (berhasil == true) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Kebutuhan berhasil diperbarui.'),
-        ),
+        const SnackBar(content: Text('Kebutuhan berhasil diperbarui.')),
       );
     }
   }
@@ -355,9 +353,7 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
             child: const Text('Batal'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-            ),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Hapus'),
           ),
@@ -368,27 +364,20 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
     if (konfirmasi != true || !mounted) return;
 
     try {
-      await ref.read(kebutuhanRepositoryProvider).hapus(
-            id: kebutuhan.id,
-          );
-
-      ref.invalidate(daftarKebutuhanProvider);
+      await ref.read(kebutuhanRepositoryProvider).hapus(id: kebutuhan.id);
 
       if (!mounted) return;
 
+      ref.invalidate(daftarKebutuhanProvider);
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Kebutuhan berhasil dihapus.'),
-        ),
+        const SnackBar(content: Text('Kebutuhan berhasil dihapus.')),
       );
     } on KebutuhanException catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.pesan),
-          backgroundColor: AppColors.danger,
-        ),
+        SnackBar(content: Text(e.pesan), backgroundColor: AppColors.danger),
       );
     } catch (_) {
       if (!mounted) return;
@@ -407,6 +396,33 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (widget.riwayat) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Riwayat Kebutuhan')),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(kPagePadding),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: () => context.go('/kebutuhan'),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Sampaikan Kebutuhan Baru'),
+                    ),
+                    const SizedBox(height: 24),
+                    _bagianDaftar(theme),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final servicesAsync = ref.watch(servicesProvider);
 
     return Scaffold(
@@ -423,7 +439,7 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(kPagePadding),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: kResultMaxWidth),
+              constraints: const BoxConstraints(maxWidth: 900),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -451,7 +467,11 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
                     data: (layanan) => _formulir(theme, layanan),
                   ),
                   const SizedBox(height: 24),
-                  _bagianDaftar(theme),
+                  OutlinedButton.icon(
+                    onPressed: () => context.go('/riwayat'),
+                    icon: const Icon(Icons.history),
+                    label: const Text('Lihat Riwayat Kebutuhan'),
+                  ),
                   const SizedBox(height: 8),
                 ],
               ),
@@ -479,26 +499,21 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
                 controller: _nama,
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Nama pemohon',
-                ),
+                decoration: const InputDecoration(labelText: 'Nama pemohon'),
                 validator: _validasiNama,
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 key: const Key('h7-layanan'),
-                // `initialValue` sengaja tidak diisi: nilai awal selalu
-                // kosong, sehingga `reset()` benar-benar mengosongkan pilihan.
+                initialValue: layanan.any((s) => s.id == _serviceId)
+                    ? _serviceId
+                    : null,
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Jenis layanan',
-                ),
+                decoration: const InputDecoration(labelText: 'Jenis layanan'),
+
                 items: [
                   for (final s in layanan)
-                    DropdownMenuItem<String>(
-                      value: s.id,
-                      child: Text(s.nama),
-                    ),
+                    DropdownMenuItem<String>(value: s.id, child: Text(s.nama)),
                 ],
                 onChanged: _mengirim
                     ? null
@@ -515,7 +530,8 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
                 decoration: const InputDecoration(
                   labelText: 'Pesan atau kebutuhan',
                   alignLabelWithHint: true,
-                  hintText: 'Contoh: saya perlu memperbarui alamat pada KK '
+                  hintText:
+                      'Contoh: saya perlu memperbarui alamat pada KK '
                       'karena baru pindah rumah.',
                 ),
                 validator: _validasiPesan,
@@ -552,14 +568,14 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
       children: [
         Row(
           children: [
-            Text('Daftar kebutuhan terkirim',
-                style: theme.textTheme.titleMedium),
+            Text(
+              'Daftar kebutuhan terkirim',
+              style: theme.textTheme.titleMedium,
+            ),
             const SizedBox(width: 8),
             daftarAsync.maybeWhen(
-              data: (daftar) => Text(
-                '(${daftar.length})',
-                style: theme.textTheme.bodySmall,
-              ),
+              data: (daftar) =>
+                  Text('(${daftar.length})', style: theme.textTheme.bodySmall),
               orElse: () => const SizedBox.shrink(),
             ),
           ],
@@ -573,26 +589,27 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
           error: (e, _) => Card(
             child: Padding(
               padding: const EdgeInsets.all(kPagePadding),
-              child: Text('Daftar gagal dimuat.\n$e',
-                  style: theme.textTheme.bodyMedium),
+              child: Text(
+                'Daftar gagal dimuat.\n$e',
+                style: theme.textTheme.bodyMedium,
+              ),
             ),
           ),
-          
-data: (daftar) => daftar.isEmpty
-    ? const _KeadaanKosong()
-    : Column(
-        children: [
-          for (final k in daftar) ...[
-            _KartuKebutuhan(
-              kebutuhan: k,
-              onEdit: () => _ubah(k),
-              onDelete: () => _hapus(k),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ],
-      ),
 
+          data: (daftar) => daftar.isEmpty
+              ? const _KeadaanKosong()
+              : Column(
+                  children: [
+                    for (final k in daftar) ...[
+                      _KartuKebutuhan(
+                        kebutuhan: k,
+                        onEdit: () => _ubah(k),
+                        onDelete: () => _hapus(k),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  ],
+                ),
         ),
       ],
     );
@@ -620,7 +637,7 @@ class _KeadaanKosong extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Isi formulir di atas lalu tekan Kirim.',
+              'Tekan Sampaikan Kebutuhan Baru untuk mengirim kebutuhan.',
               style: theme.textTheme.bodySmall,
               textAlign: TextAlign.center,
             ),
@@ -703,10 +720,7 @@ class _KartuKebutuhan extends StatelessWidget {
 
             const SizedBox(height: 8),
 
-            Text(
-              kebutuhan.pesan,
-              style: theme.textTheme.bodyMedium,
-            ),
+            Text(kebutuhan.pesan, style: theme.textTheme.bodyMedium),
 
             if (kebutuhan.diubahPada != null) ...[
               const SizedBox(height: 8),

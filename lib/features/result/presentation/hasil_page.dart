@@ -88,13 +88,30 @@ class HasilPage extends ConsumerWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
-                  FilledButton(
+
+                  // Minggu 12 — Integrasi hasil panduan dengan form kebutuhan.
+                  FilledButton.icon(
+                    onPressed: () {
+                      final serviceId = result.service.id;
+
+                      context.go(
+                        '/kebutuhan?serviceId=${Uri.encodeQueryComponent(serviceId)}',
+                      );
+                    },
+                    icon: const Icon(Icons.send_outlined),
+                    label: const Text('Sampaikan Kebutuhan'),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  OutlinedButton(
                     onPressed: () {
                       ref.read(guidanceControllerProvider.notifier).selesai();
                       context.go('/');
                     },
                     child: const Text('Selesai'),
                   ),
+
                   const SizedBox(height: 8),
                 ],
               ),
@@ -148,11 +165,11 @@ class HasilPage extends ConsumerWidget {
 
 /// Visual status per §13.5 — TIDAK lewat warna saja (ikon + teks).
 String statusLabel(Outcome? outcome) => switch (outcome) {
-      Outcome.dapatDiproses => 'Dapat diproses',
-      Outcome.denganCatatan => 'Dapat diproses dengan catatan',
-      Outcome.tidakDapatDiproses => 'Belum dapat diproses di sini',
-      null => 'Panduan belum tersedia',
-    };
+  Outcome.dapatDiproses => 'Dapat diproses',
+  Outcome.denganCatatan => 'Dapat diproses dengan catatan',
+  Outcome.tidakDapatDiproses => 'Belum dapat diproses di sini',
+  null => 'Panduan belum tersedia',
+};
 
 class _BannerStatus extends StatelessWidget {
   final Outcome? outcome;
@@ -163,25 +180,21 @@ class _BannerStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     final (ikon, warna, label) = switch (outcome) {
       Outcome.dapatDiproses => (
-          Icons.check_circle_outline,
-          AppColors.success,
-          statusLabel(outcome),
-        ),
+        Icons.check_circle_outline,
+        AppColors.success,
+        statusLabel(outcome),
+      ),
       Outcome.denganCatatan => (
-          Icons.warning_amber_outlined,
-          AppColors.waiting,
-          statusLabel(outcome),
-        ),
+        Icons.warning_amber_outlined,
+        AppColors.waiting,
+        statusLabel(outcome),
+      ),
       Outcome.tidakDapatDiproses => (
-          Icons.cancel_outlined,
-          AppColors.danger,
-          statusLabel(outcome),
-        ),
-      null => (
-          Icons.info_outline,
-          AppColors.waiting,
-          statusLabel(outcome),
-        ),
+        Icons.cancel_outlined,
+        AppColors.danger,
+        statusLabel(outcome),
+      ),
+      null => (Icons.info_outline, AppColors.waiting, statusLabel(outcome)),
     };
 
     return Card(
@@ -194,9 +207,8 @@ class _BannerStatus extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: warna,
-                    ),
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(color: warna),
               ),
             ),
           ],
@@ -239,8 +251,9 @@ class _RingkasanJawaban extends StatelessWidget {
                         flex: 2,
                         child: Text(
                           a,
-                          style: theme.textTheme.bodyMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
@@ -267,7 +280,10 @@ class _ChecklistPersyaratan extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Dokumen yang perlu disiapkan', style: theme.textTheme.titleMedium),
+            Text(
+              'Dokumen yang perlu disiapkan',
+              style: theme.textTheme.titleMedium,
+            ),
             const SizedBox(height: 8),
             if (result.requirements.isEmpty)
               Text('Tidak ada.', style: theme.textTheme.bodySmall)
@@ -277,12 +293,16 @@ class _ChecklistPersyaratan extends StatelessWidget {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(
-                    q.wajib ? Icons.check_box_outlined : Icons.check_box_outline_blank,
+                    q.wajib
+                        ? Icons.check_box_outlined
+                        : Icons.check_box_outline_blank,
                     color: AppColors.primary,
                   ),
                   title: Text(q.nama),
                   subtitle: Text(
-                    q.wajib ? 'Wajib · dari aturan ${q.sourceRuleId}' : 'Opsional',
+                    q.wajib
+                        ? 'Wajib · dari aturan ${q.sourceRuleId}'
+                        : 'Opsional',
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
@@ -382,7 +402,10 @@ class _Mengapa extends StatelessWidget {
       child: ExpansionTile(
         tilePadding: const EdgeInsets.symmetric(horizontal: kPagePadding),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        title: Text('Mengapa hasilnya seperti ini?', style: theme.textTheme.titleMedium),
+        title: Text(
+          'Mengapa hasilnya seperti ini?',
+          style: theme.textTheme.titleMedium,
+        ),
         children: [
           if (result.trace.isEmpty)
             Text(
@@ -396,8 +419,12 @@ class _Mengapa extends StatelessWidget {
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(
-                  t.isWinner ? Icons.emoji_events_outlined : Icons.rule_outlined,
-                  color: t.isWinner ? AppColors.primary : AppColors.textSecondary,
+                  t.isWinner
+                      ? Icons.emoji_events_outlined
+                      : Icons.rule_outlined,
+                  color: t.isWinner
+                      ? AppColors.primary
+                      : AppColors.textSecondary,
                 ),
                 title: Text(
                   t.isWinner ? '${t.ruleId} — penentu status' : t.ruleId,
