@@ -1,3 +1,4 @@
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ips_guide/app/app.dart';
 
@@ -12,11 +13,18 @@ void main() {
     await tunggu(tester, find.text('Mulai Panduan'));
   }
 
+  /// Memastikan widget terlihat sebelum ditekan.
+  Future<void> ketuk(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pump();
+  }
+
   /// Pilih opsi lalu tekan Lanjut.
   Future<void> jawab(WidgetTester tester, String label) async {
-    await tester.tap(find.text(label));
-    await tester.pump();
-    await tester.tap(find.text('Lanjut'));
+    await ketuk(tester, find.text(label));
+    await ketuk(tester, find.text('Lanjut'));
     await tenang(tester);
   }
 
@@ -24,16 +32,18 @@ void main() {
       'checklist dan 5 tahapan', (tester) async {
     await bukaAplikasi(tester);
 
-    await tester.tap(find.text('Mulai Panduan'));
+    await ketuk(tester, find.text('Mulai Panduan'));
     await tunggu(tester, find.text('Pilih Layanan'));
-    await tester.tap(find.text('Kartu Tanda Penduduk Elektronik'));
+    await ketuk(tester, find.text('Kartu Tanda Penduduk Elektronik'));
 
     // Q1 kategori_usia
     await tunggu(tester, find.text('Berapa usia Anda saat ini?'));
     await jawab(tester, '17 tahun ke atas');
+
     // Q3 sudah_punya_ktp
     await tunggu(tester, find.text('Apakah Anda sudah memiliki KTP?'));
     await jawab(tester, 'Tidak');
+
     // Q4 domisili
     await tunggu(tester, find.text('Di mana domisili Anda?'));
     await jawab(tester, 'Kelurahan Tegalsari');
@@ -44,6 +54,7 @@ void main() {
     expect(find.text('Akta kelahiran'), findsOneWidget);
     expect(find.text('Datang ke loket pelayanan'), findsOneWidget);
     expect(find.text('Pengambilan dokumen'), findsOneWidget);
+
     // Explanation facility.
     expect(find.text('Mengapa hasilnya seperti ini?'), findsOneWidget);
   });
@@ -52,7 +63,7 @@ void main() {
       'persyaratan disembunyikan tetapi trace terekam', (tester) async {
     await bukaAplikasi(tester);
 
-    await tester.tap(find.text('Kartu Keluarga'));
+    await ketuk(tester, find.text('Kartu Keluarga'));
     await tunggu(tester, find.text('Bagaimana kondisi Kartu Keluarga Anda?'));
 
     await jawab(tester, 'Perubahan anggota keluarga');
@@ -62,12 +73,14 @@ void main() {
     await jawab(tester, 'Di luar Kelurahan Tegalsari');
 
     await tunggu(tester, find.text('Belum dapat diproses di sini'));
-    // Persyaratan & tahapan disembunyikan (§10.7) — KK-R03 sempat menambah.
+
+    // Persyaratan & tahapan disembunyikan (§10.7).
     expect(find.text('Akta kelahiran'), findsNothing);
     expect(find.text('Dokumen yang perlu disiapkan'), findsNothing);
     expect(find.text('Tahapan pelayanan'), findsNothing);
+
     // Tetap ada di "Mengapa?".
-    await tester.tap(find.text('Mengapa hasilnya seperti ini?'));
+    await ketuk(tester, find.text('Mengapa hasilnya seperti ini?'));
     await tunggu(tester, find.text('KK-R10 — penentu status'));
   });
 
@@ -75,16 +88,17 @@ void main() {
       'ditanyakan ulang (T-04)', (tester) async {
     await bukaAplikasi(tester);
 
-    await tester.tap(find.text('Mulai Panduan'));
+    await ketuk(tester, find.text('Mulai Panduan'));
     await tunggu(tester, find.text('Pilih Layanan'));
-    await tester.tap(find.text('Kartu Tanda Penduduk Elektronik'));
+    await ketuk(tester, find.text('Kartu Tanda Penduduk Elektronik'));
 
     await tunggu(tester, find.text('Berapa usia Anda saat ini?'));
     await jawab(tester, '17 tahun ke atas');
     await tunggu(tester, find.text('Apakah Anda sudah memiliki KTP?'));
 
-    await tester.tap(find.text('Kembali'));
+    await ketuk(tester, find.text('Kembali'));
     await tenang(tester);
+
     // Kembali ke Q1 — pertanyaan ditanyakan ulang.
     expect(find.text('Berapa usia Anda saat ini?'), findsOneWidget);
 
@@ -97,7 +111,7 @@ void main() {
       (tester) async {
     await bukaAplikasi(tester);
 
-    await tester.tap(find.text('Panduan').last);
+    await ketuk(tester, find.text('Panduan').last);
     await tunggu(tester, find.text('Belum ada panduan yang sedang berjalan'));
   });
 }

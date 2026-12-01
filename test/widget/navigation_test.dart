@@ -1,3 +1,4 @@
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ips_guide/app/app.dart';
@@ -5,8 +6,8 @@ import 'package:ips_guide/app/router.dart';
 
 import '../support/widget_utils.dart';
 
-/// Uji navigasi Tahap 3 (§15 bukti: navigasi berjalan, URL berubah,
-/// halaman 404, kartu nonaktif tidak dapat dipilih).
+/// Uji navigasi IPS Guide — Minggu 12.
+/// Mendukung navigasi adaptif dan halaman Riwayat Kebutuhan.
 void main() {
   setUpAll(siapkanRepository);
 
@@ -15,12 +16,22 @@ void main() {
     await tunggu(tester, find.text('Mulai Panduan'));
   }
 
-  testWidgets('Beranda → Layanan lewat tombol Mulai Panduan menampilkan 3 layanan',
+  /// Memastikan widget terlihat sebelum ditekan.
+  Future<void> ketuk(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pump();
+  }
+
+  testWidgets(
+      'Beranda → Layanan lewat tombol Mulai Panduan menampilkan 3 layanan',
       (tester) async {
     await bukaAplikasi(tester);
 
-    await tester.tap(find.text('Mulai Panduan'));
-    // 'Pilih Layanan' hanya ada di H3 (judul AppBar).
+    await ketuk(tester, find.text('Mulai Panduan'));
+
+    // Pilih Layanan hanya ada di H3.
     await tunggu(tester, find.text('Pilih Layanan'));
 
     expect(find.text('Kartu Tanda Penduduk Elektronik'), findsOneWidget);
@@ -28,14 +39,19 @@ void main() {
     expect(find.text('Surat Keterangan Domisili'), findsOneWidget);
   });
 
-  testWidgets('Bottom navigation berpindah antar tab dan kembali',
+  testWidgets('Navigasi berpindah antar tab dan kembali',
       (tester) async {
     await bukaAplikasi(tester);
 
-    await tester.tap(find.text('Panduan').last);
-    await tunggu(tester, find.text('Belum ada panduan yang sedang berjalan'));
+    await ketuk(tester, find.text('Panduan').last);
 
-    await tester.tap(find.text('Beranda').last);
+    await tunggu(
+      tester,
+      find.text('Belum ada panduan yang sedang berjalan'),
+    );
+
+    await ketuk(tester, find.text('Beranda').last);
+
     await tunggu(tester, find.textContaining('Selamat datang'));
   });
 
@@ -43,22 +59,48 @@ void main() {
       (tester) async {
     await bukaAplikasi(tester);
 
-    await tester.tap(find.text('Kartu Keluarga'));
+    await ketuk(tester, find.text('Kartu Keluarga'));
+
     // H4 menampilkan pertanyaan pertama KK.
-    await tunggu(tester, find.text('Bagaimana kondisi Kartu Keluarga Anda?'));
+    await tunggu(
+      tester,
+      find.text('Bagaimana kondisi Kartu Keluarga Anda?'),
+    );
   });
 
-  testWidgets('Rute tidak dikenal menampilkan halaman 404', (tester) async {
+  testWidgets('Rute tidak dikenal menampilkan halaman 404',
+      (tester) async {
     final container = buatContainer();
+
     addTearDown(container.dispose);
+
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
         child: const IpsGuideApp(),
       ),
     );
+
     // Navigasi paksa ke rute asing lewat router.
     container.read(routerProvider).go('/rute-aneh');
+
     await tunggu(tester, find.text('Halaman tidak ditemukan'));
+  });
+
+  // Pengujian baru Minggu 12.
+  testWidgets('Menu Riwayat membuka halaman Riwayat Kebutuhan',
+      (tester) async {
+    await bukaAplikasi(tester);
+
+    await ketuk(tester, find.text('Riwayat').last);
+
+    await tunggu(tester, find.text('Riwayat Kebutuhan'));
+
+    expect(find.text('Riwayat Kebutuhan'), findsOneWidget);
+
+    // Kembali ke Beranda melalui navigasi utama.
+    await ketuk(tester, find.text('Beranda').last);
+
+    await tunggu(tester, find.textContaining('Selamat datang'));
   });
 }
