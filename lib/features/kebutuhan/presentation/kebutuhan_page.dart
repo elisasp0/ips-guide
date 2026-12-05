@@ -9,6 +9,44 @@ import '../../../data/repositories/kebutuhan_repository.dart';
 import '../../../domain/entities/guidance_service.dart';
 import '../../../domain/entities/kebutuhan_warga.dart';
 
+/// Menyaring kebutuhan berdasarkan nama, layanan, pesan, tanggal, dan status.
+/// Fungsi murni ini dapat diuji tanpa membangun widget atau mengakses Firestore.
+List<KebutuhanWarga> saringKebutuhan(
+  List<KebutuhanWarga> daftar, {
+  String kataKunci = '',
+  String status = 'Semua',
+}) {
+  final kunci = kataKunci.trim().toLowerCase();
+  return daftar.where((k) {
+    final cocokStatus =
+        status == 'Semua' || k.status.toLowerCase() == status.toLowerCase();
+    if (!cocokStatus) return false;
+    if (kunci.isEmpty) return true;
+
+    final tanggal =
+        '${k.dibuatPada.day.toString().padLeft(2, '0')}/'
+        '${k.dibuatPada.month.toString().padLeft(2, '0')}/'
+        '${k.dibuatPada.year}';
+    return k.namaPemohon.toLowerCase().contains(kunci) ||
+        k.serviceNama.toLowerCase().contains(kunci) ||
+        k.pesan.toLowerCase().contains(kunci) ||
+        tanggal.toLowerCase().contains(kunci) ||
+        k.dibuatPada.toIso8601String().toLowerCase().contains(kunci);
+  }).toList();
+}
+
+/// Menghitung jumlah setiap status dari seluruh daftar sebelum difilter.
+Map<String, int> hitungStatusKebutuhan(List<KebutuhanWarga> daftar) {
+  final hasil = <String, int>{};
+  for (final kebutuhan in daftar) {
+    final status = kebutuhan.status.trim().isEmpty
+        ? KebutuhanWarga.statusMenunggu
+        : kebutuhan.status;
+    hasil[status] = (hasil[status] ?? 0) + 1;
+  }
+  return hasil;
+}
+
 /// H7 Sampaikan Kebutuhan — form warga (Modul Minggu 7).
 ///
 /// Memenuhi luaran pertemuan 7:
@@ -40,8 +78,11 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
   GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _nama = TextEditingController();
   final TextEditingController _pesan = TextEditingController();
+  final TextEditingController _pencarian = TextEditingController();
 
   String? _serviceId;
+  String _kataKunci = '';
+  String _filterStatus = 'Semua';
   bool _mengirim = false;
 
   @override
@@ -54,6 +95,7 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
   void dispose() {
     _nama.dispose();
     _pesan.dispose();
+    _pencarian.dispose();
     super.dispose();
   }
 
@@ -566,21 +608,8 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Text(
-              'Daftar kebutuhan terkirim',
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(width: 8),
-            daftarAsync.maybeWhen(
-              data: (daftar) =>
-                  Text('(${daftar.length})', style: theme.textTheme.bodySmall),
-              orElse: () => const SizedBox.shrink(),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
+        Text('Daftar kebutuhan terkirim', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 12),
         daftarAsync.when(
           loading: () => const Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
@@ -595,23 +624,180 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
               ),
             ),
           ),
+          data: (daftar) {
+            final jumlahStatus = hitungStatusKebutuhan(daftar);
+            final statusTersedia = jumlahStatus.keys.toList()..sort();
+            final hasil = saringKebutuhan(
+              daftar,
+              kataKunci: _kataKunci,
+              status: _filterStatus,
+            );
+            final filterAktif =
+                _kataKunci.trim().isNotEmpty || _filterStatus != 'Semua';
 
-          data: (daftar) => daftar.isEmpty
-              ? const _KeadaanKosong()
-              : Column(
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Ringkasan dihitung dari seluruh data, bukan hasil filter.
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    for (final k in daftar) ...[
-                      _KartuKebutuhan(
-                        kebutuhan: k,
-                        onEdit: () => _ubah(k),
-                        onDelete: () => _hapus(k),
+                    _kartuRingkasan(
+                      theme,
+                      'Total kebutuhan',
+                      daftar.length,
+                      Icons.assignment_outlined,
+                    ),
+                    for (final status in statusTersedia)
+                      _kartuRingkasan(
+                        theme,
+                        status,
+                        jumlahStatus[status] ?? 0,
+                        Icons.label_outline,
                       ),
-                      const SizedBox(height: 8),
-                    ],
                   ],
                 ),
+                const SizedBox(height: 16),
+                TextField(
+                  key: const Key('pencarian-kebutuhan'),
+                  controller: _pencarian,
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: 'Cari nama, layanan, pesan, atau tanggal...',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _kataKunci.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Hapus pencarian',
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              _pencarian.clear();
+                              setState(() => _kataKunci = '');
+                            },
+                          ),
+                    border: const OutlineInputBorder(),
+                  ),
+                  onChanged: (nilai) => setState(() => _kataKunci = nilai),
+                ),
+                const SizedBox(height: 12),
+                Text('Filter status', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    FilterChip(
+                      key: const Key('filter-status-semua'),
+                      label: Text('Semua (${daftar.length})'),
+                      selected: _filterStatus == 'Semua',
+                      onSelected: (_) =>
+                          setState(() => _filterStatus = 'Semua'),
+                    ),
+                    for (final status in statusTersedia)
+                      FilterChip(
+                        key: Key('filter-status-${status.toLowerCase()}'),
+                        label: Text('$status (${jumlahStatus[status] ?? 0})'),
+                        selected: _filterStatus == status,
+                        onSelected: (_) =>
+                            setState(() => _filterStatus = status),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '${hasil.length} dari ${daftar.length} kebutuhan ditampilkan',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 8),
+                if (daftar.isEmpty)
+                  const _KeadaanKosong()
+                else if (hasil.isEmpty)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(kPagePadding),
+                      child: Column(
+                        children: [
+                          const Icon(Icons.search_off, size: 36),
+                          const SizedBox(height: 8),
+                          Text(
+                            filterAktif
+                                ? 'Tidak ada kebutuhan yang cocok.\nUbah kata kunci atau filter.'
+                                : 'Belum ada kebutuhan yang dikirim.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final duaKolom = constraints.maxWidth >= 860;
+                      if (!duaKolom) {
+                        return Column(
+                          children: [
+                            for (final k in hasil) ...[
+                              _KartuKebutuhan(
+                                kebutuhan: k,
+                                onEdit: () => _ubah(k),
+                                onDelete: () => _hapus(k),
+                              ),
+                              const SizedBox(height: 8),
+                            ],
+                          ],
+                        );
+                      }
+
+                      final lebarKartu = (constraints.maxWidth - 12) / 2;
+                      return Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          for (final k in hasil)
+                            SizedBox(
+                              width: lebarKartu,
+                              child: _KartuKebutuhan(
+                                kebutuhan: k,
+                                onEdit: () => _ubah(k),
+                                onDelete: () => _hapus(k),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+              ],
+            );
+          },
         ),
       ],
+    );
+  }
+
+  Widget _kartuRingkasan(
+    ThemeData theme,
+    String judul,
+    int jumlah,
+    IconData ikon,
+  ) {
+    return SizedBox(
+      width: 160,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(ikon, color: theme.colorScheme.primary),
+              const SizedBox(height: 8),
+              Text(jumlah.toString(), style: theme.textTheme.headlineSmall),
+              Text(judul, style: theme.textTheme.bodySmall),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
