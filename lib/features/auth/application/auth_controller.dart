@@ -1,4 +1,3 @@
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,12 +11,7 @@ import '../../../domain/entities/app_user.dart';
 /// keluar       : pengguna belum login.
 /// masuk        : pengguna berhasil login dan memiliki profil.
 /// profilHilang : akun Firebase ada tetapi profil Firestore tidak ditemukan.
-enum AuthStatus {
-  memuat,
-  keluar,
-  masuk,
-  profilHilang,
-}
+enum AuthStatus { memuat, keluar, masuk, profilHilang }
 
 class AuthState {
   final AuthStatus status;
@@ -57,10 +51,8 @@ class AuthState {
     return AuthState(
       status ?? this.status,
       user: user ?? this.user,
-      emailTanpaProfil:
-          emailTanpaProfil ?? this.emailTanpaProfil,
-      pesanGalat:
-          hapusPesanGalat ? null : (pesanGalat ?? this.pesanGalat),
+      emailTanpaProfil: emailTanpaProfil ?? this.emailTanpaProfil,
+      pesanGalat: hapusPesanGalat ? null : (pesanGalat ?? this.pesanGalat),
       sedangProses: sedangProses ?? this.sedangProses,
     );
   }
@@ -110,10 +102,7 @@ class AuthController extends Notifier<AuthState> {
       debugPrint('NAMA: ${user.nama}');
       debugPrint('ROLE ADMIN: ${user.isAdmin}');
 
-      state = AuthState(
-        AuthStatus.masuk,
-        user: user,
-      );
+      state = AuthState(AuthStatus.masuk, user: user);
 
       debugPrint('AUTH STATE SEKARANG: ${state.status}');
       return;
@@ -124,10 +113,7 @@ class AuthController extends Notifier<AuthState> {
     if (email != null) {
       debugPrint('STATUS BERUBAH: PROFIL HILANG');
 
-      state = AuthState(
-        AuthStatus.profilHilang,
-        emailTanpaProfil: email,
-      );
+      state = AuthState(AuthStatus.profilHilang, emailTanpaProfil: email);
 
       debugPrint('AUTH STATE SEKARANG: ${state.status}');
       return;
@@ -141,12 +127,7 @@ class AuthController extends Notifier<AuthState> {
   }
 
   /// Login menggunakan email dan kata sandi.
-  ///
-  /// Mengembalikan true apabila repository berhasil memproses login.
-  Future<bool> masuk({
-    required String email,
-    required String password,
-  }) async {
+  Future<bool> masuk({required String email, required String password}) async {
     if (state.sedangProses) {
       debugPrint('LOGIN DITOLAK: MASIH ADA PROSES LOGIN');
       return false;
@@ -154,24 +135,19 @@ class AuthController extends Notifier<AuthState> {
 
     debugPrint('========== AUTH CONTROLLER LOGIN ==========');
 
-    state = state.copyWith(
-      sedangProses: true,
-      hapusPesanGalat: true,
-    );
+    state = state.copyWith(sedangProses: true, hapusPesanGalat: true);
 
     try {
-      await ref.read(authRepositoryProvider).masuk(
-            email: email,
-            password: password,
-          );
+      final user = await ref
+          .read(authRepositoryProvider)
+          .masuk(email: email, password: password);
 
       debugPrint('LOGIN REPOSITORY BERHASIL');
-      debugPrint('STATUS SEBELUM SELESAI: ${state.status}');
+      debugPrint('UID: ${user.uid}');
+      debugPrint('NAMA: ${user.nama}');
+      debugPrint('ROLE ADMIN: ${user.isAdmin}');
 
-      state = state.copyWith(
-        sedangProses: false,
-        hapusPesanGalat: true,
-      );
+      state = AuthState(AuthStatus.masuk, user: user);
 
       debugPrint('LOGIN SELESAI');
       debugPrint('STATUS AKHIR: ${state.status}');
@@ -186,10 +162,9 @@ class AuthController extends Notifier<AuthState> {
         e.kode == AuthErrorCode.profilTidakDitemukan
             ? AuthStatus.profilHilang
             : AuthStatus.keluar,
-        emailTanpaProfil:
-            e.kode == AuthErrorCode.profilTidakDitemukan
-                ? email
-                : null,
+        emailTanpaProfil: e.kode == AuthErrorCode.profilTidakDitemukan
+            ? email
+            : null,
         pesanGalat: e.pesan,
       );
 
@@ -218,33 +193,22 @@ class AuthController extends Notifier<AuthState> {
 
     debugPrint('========== AUTH CONTROLLER REGISTER ==========');
 
-    state = state.copyWith(
-      sedangProses: true,
-      hapusPesanGalat: true,
-    );
+    state = state.copyWith(sedangProses: true, hapusPesanGalat: true);
 
     try {
-      await ref.read(authRepositoryProvider).daftar(
-            nama: nama,
-            email: email,
-            password: password,
-          );
+      await ref
+          .read(authRepositoryProvider)
+          .daftar(nama: nama, email: email, password: password);
 
       debugPrint('REGISTER REPOSITORY BERHASIL');
 
-      state = state.copyWith(
-        sedangProses: false,
-        hapusPesanGalat: true,
-      );
+      state = state.copyWith(sedangProses: false, hapusPesanGalat: true);
 
       return true;
     } on AuthException catch (e) {
       debugPrint('REGISTER AUTH ERROR: ${e.pesan}');
 
-      state = AuthState(
-        AuthStatus.keluar,
-        pesanGalat: e.pesan,
-      );
+      state = AuthState(AuthStatus.keluar, pesanGalat: e.pesan);
 
       return false;
     } catch (e, stackTrace) {
@@ -280,7 +244,6 @@ class AuthController extends Notifier<AuthState> {
   }
 }
 
-final authControllerProvider =
-    NotifierProvider<AuthController, AuthState>(
+final authControllerProvider = NotifierProvider<AuthController, AuthState>(
   AuthController.new,
 );

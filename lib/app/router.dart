@@ -28,7 +28,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(pemicu.dispose);
 
   return GoRouter(
-    initialLocation: '/',
+    initialLocation: '/splash',
     refreshListenable: pemicu,
 
     redirect: (context, state) {
@@ -36,15 +36,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       final diLogin = state.matchedLocation == '/login';
 
       // Status autentikasi belum diketahui.
-      if (auth.status == AuthStatus.memuat) return null;
+      if (auth.status == AuthStatus.memuat) {
+        return state.matchedLocation == '/splash' ? null : '/splash';
+      }
 
+      final diSplash = state.matchedLocation == '/splash';
       // Pengguna belum login.
       if (auth.status != AuthStatus.masuk) {
         return diLogin ? null : '/login';
       }
 
       // Pengguna sudah login.
-      if (diLogin) return '/';
+      if (diLogin || diSplash) return '/';
 
       // Halaman admin hanya untuk pengguna admin.
       if (state.matchedLocation.startsWith('/admin') && !auth.isAdmin) {
@@ -55,6 +58,13 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
 
     routes: [
+      // Halaman Splash selama pemeriksaan autentikasi.
+      GoRoute(
+        path: '/splash',
+        name: 'splash',
+        builder: (context, state) => const SplashPage(),
+      ),
+
       ShellRoute(
         builder: (context, state, child) {
           final path = state.uri.path;
