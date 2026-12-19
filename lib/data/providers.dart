@@ -1,4 +1,3 @@
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ips_guide/data/repositories/auth_repository.dart';
@@ -21,12 +20,9 @@ final layananFirestoreProvider = Provider<LayananFirestore>(
 /// Repository basis pengetahuan menggunakan Cloud Firestore.
 /// Aturan, pertanyaan, persyaratan, dan tahapan dibaca
 /// langsung dari koleksi Firestore.
-final repositoryProvider =
-    FutureProvider<KnowledgeBaseRepository>(
-  (ref) async {
-    return FirestoreKnowledgeBaseRepository();
-  },
-);
+final repositoryProvider = FutureProvider<KnowledgeBaseRepository>((ref) async {
+  return FirestoreKnowledgeBaseRepository();
+});
 
 /// Repository autentikasi menggunakan Firebase Authentication.
 final authRepositoryProvider = Provider<AuthRepository>(
@@ -35,29 +31,20 @@ final authRepositoryProvider = Provider<AuthRepository>(
 
 /// Daftar layanan H3 dibaca dari Cloud Firestore.
 
-final servicesProvider = FutureProvider<List<GuidanceService>>(
-  (ref) async {
-    final repo = await ref.watch(repositoryProvider.future);
-    return repo.loadServices();
-  },
-);
-
+final servicesProvider = FutureProvider<List<GuidanceService>>((ref) async {
+  final repo = await ref.watch(repositoryProvider.future);
+  return repo.loadServices();
+});
 
 /// Repository kebutuhan warga menggunakan Cloud Firestore.
-final kebutuhanRepositoryProvider = Provider<KebutuhanRepository>(
-  (ref) {
-    return FirestoreKebutuhanRepository(
-      firestore: ref.watch(layananFirestoreProvider),
-    );
-  },
-);
-
+final kebutuhanRepositoryProvider = Provider<KebutuhanRepository>((ref) {
+  return FirestoreKebutuhanRepository(
+    firestore: ref.watch(layananFirestoreProvider),
+  );
+});
 
 /// Daftar kebutuhan warga dipantau secara real-time dari Firestore.
-final daftarKebutuhanProvider =
-    StreamProvider<List<KebutuhanWarga>>(
-  (ref) {
-    return ref.watch(kebutuhanRepositoryProvider).pantau();
-  },
-);
 
+final daftarKebutuhanProvider = StreamProvider<List<KebutuhanWarga>>((ref) {
+  return ref.watch(kebutuhanRepositoryProvider).pantau();
+}, retry: (retryCount, error) => null);

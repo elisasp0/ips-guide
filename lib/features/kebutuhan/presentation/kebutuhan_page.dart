@@ -500,9 +500,29 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
                     error: (e, _) => Card(
                       child: Padding(
                         padding: const EdgeInsets.all(kPagePadding),
-                        child: Text(
-                          'Daftar layanan gagal dimuat.\n$e',
-                          style: theme.textTheme.bodyMedium,
+                        child: Column(
+                          children: [
+                            const Icon(Icons.error_outline, size: 36),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Daftar gagal dimuat.',
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Periksa koneksi internet dan coba kembali.',
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              key: const Key('riwayat-coba-lagi'),
+                              onPressed: () {
+                                ref.invalidate(daftarKebutuhanProvider);
+                              },
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Coba Lagi'),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -615,15 +635,39 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
             padding: EdgeInsets.symmetric(vertical: 24),
             child: Center(child: CircularProgressIndicator()),
           ),
+
           error: (e, _) => Card(
             child: Padding(
               padding: const EdgeInsets.all(kPagePadding),
-              child: Text(
-                'Daftar gagal dimuat.\n$e',
-                style: theme.textTheme.bodyMedium,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Daftar gagal dimuat.',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Periksa koneksi internet dan coba kembali.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      key: const Key('riwayat-coba-lagi'),
+                      onPressed: () {
+                        ref.invalidate(daftarKebutuhanProvider);
+                      },
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Coba Lagi'),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
+
           data: (daftar) {
             final jumlahStatus = hitungStatusKebutuhan(daftar);
             final statusTersedia = jumlahStatus.keys.toList()..sort();

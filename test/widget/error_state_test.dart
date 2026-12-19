@@ -1,4 +1,4 @@
-
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,7 +11,8 @@ import 'package:ips_guide/domain/entities/kebutuhan_warga.dart';
 
 import '../support/widget_utils.dart';
 
-/// Pengujian Error State IPS Guide Minggu 12.
+/// Pengujian Error State IPS Guide.
+/// Dibuat pada Minggu 12 dan diperbarui pada Minggu 14.
 ///
 /// Menguji tampilan ketika provider berada dalam
 /// kondisi error tanpa mengakses Firebase asli.
@@ -22,24 +23,15 @@ void main() {
     return ProviderContainer(
       overrides: [
         repositoryProvider.overrideWithValue(
-          AsyncData<KnowledgeBaseRepository>(
-            testRepository,
-          ),
+          AsyncData<KnowledgeBaseRepository>(testRepository),
         ),
-
-        authRepositoryProvider.overrideWithValue(
-          testAuth,
-        ),
-
+        authRepositoryProvider.overrideWithValue(testAuth),
         kebutuhanRepositoryProvider.overrideWithValue(
           InMemoryKebutuhanRepository(),
         ),
-
         daftarKebutuhanProvider.overrideWithValue(
           AsyncError<List<KebutuhanWarga>>(
-            Exception(
-              'Simulasi kegagalan pengambilan data',
-            ),
+            Exception('Simulasi kegagalan pengambilan data'),
             StackTrace.empty,
           ),
         ),
@@ -47,126 +39,88 @@ void main() {
     );
   }
 
-  testWidgets(
-    'M12: Beranda menampilkan Error State kebutuhan terakhir',
-    (tester) async {
-      final container = buatContainerError();
+  testWidgets('M12: Beranda menampilkan Error State kebutuhan terakhir', (
+    tester,
+  ) async {
+    final container = buatContainerError();
 
-      addTearDown(container.dispose);
+    addTearDown(container.dispose);
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const IpsGuideApp(),
-        ),
-      );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const IpsGuideApp(),
+      ),
+    );
 
-      await tunggu(
-        tester,
-        find.text('Mulai Panduan'),
-      );
+    await tunggu(tester, find.text('Mulai Panduan'));
 
-      await tunggu(
-        tester,
-        find.text('Gagal memuat kebutuhan'),
-      );
+    await tunggu(tester, find.text('Gagal memuat kebutuhan'));
 
-      await tester.ensureVisible(
-        find.text('Gagal memuat kebutuhan'),
-      );
+    await tester.ensureVisible(find.text('Gagal memuat kebutuhan'));
 
-      await tenang(tester);
+    await tenang(tester);
 
-      expect(
-        find.text('Kebutuhan Terakhir'),
-        findsOneWidget,
-      );
+    expect(find.text('Kebutuhan Terakhir'), findsOneWidget);
 
-      expect(
-        find.text('Gagal memuat kebutuhan'),
-        findsOneWidget,
-      );
+    expect(find.text('Gagal memuat kebutuhan'), findsOneWidget);
 
-      expect(
-        find.text(
-          'Periksa koneksi internet dan coba kembali.',
-        ),
-        findsOneWidget,
-      );
+    expect(
+      find.text('Periksa koneksi internet dan coba kembali.'),
+      findsOneWidget,
+    );
 
-      expect(
-        find.byTooltip('Coba lagi'),
-        findsOneWidget,
-      );
+    expect(find.byTooltip('Coba lagi'), findsOneWidget);
 
-      expect(
-        find.text('Belum ada kebutuhan'),
-        findsNothing,
-      );
+    expect(find.text('Belum ada kebutuhan'), findsNothing);
 
-      expect(tester.takeException(), isNull);
-    },
-  );
+    expect(tester.takeException(), isNull);
+  });
 
-  testWidgets(
-    'M12: Riwayat menampilkan Error State daftar kebutuhan',
-    (tester) async {
-      final container = buatContainerError();
+  testWidgets('M12-M14: Riwayat menampilkan Error State daftar kebutuhan', (
+    tester,
+  ) async {
+    final container = buatContainerError();
 
-      addTearDown(container.dispose);
+    addTearDown(container.dispose);
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const IpsGuideApp(),
-        ),
-      );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const IpsGuideApp(),
+      ),
+    );
 
-      await tunggu(
-        tester,
-        find.text('Mulai Panduan'),
-      );
+    await tunggu(tester, find.text('Mulai Panduan'));
 
-      container.read(routerProvider).go('/riwayat');
+    container.read(routerProvider).go('/riwayat');
 
-      await tunggu(
-        tester,
-        find.text('Riwayat Kebutuhan'),
-      );
+    await tunggu(tester, find.text('Riwayat Kebutuhan'));
 
-      await tunggu(
-        tester,
-        find.textContaining('Daftar gagal dimuat.'),
-      );
+    await tunggu(tester, find.text('Daftar gagal dimuat.'));
 
-      expect(
-        find.text('Daftar kebutuhan terkirim'),
-        findsOneWidget,
-      );
+    expect(find.text('Daftar kebutuhan terkirim'), findsOneWidget);
 
-      expect(
-        find.textContaining('Daftar gagal dimuat.'),
-        findsOneWidget,
-      );
+    expect(find.text('Daftar gagal dimuat.'), findsOneWidget);
 
-      expect(
-        find.textContaining(
-          'Simulasi kegagalan pengambilan data',
-        ),
-        findsOneWidget,
-      );
+    expect(
+      find.text('Periksa koneksi internet dan coba kembali.'),
+      findsOneWidget,
+    );
 
-      expect(
-        find.text('Belum ada kebutuhan yang dikirim.'),
-        findsNothing,
-      );
+    expect(find.byKey(const Key('riwayat-coba-lagi')), findsOneWidget);
 
-      expect(
-        find.text('Sampaikan Kebutuhan Baru'),
-        findsOneWidget,
-      );
+    expect(find.text('Coba Lagi'), findsOneWidget);
 
-      expect(tester.takeException(), isNull);
-    },
-  );
+    expect(
+      find.textContaining('Simulasi kegagalan pengambilan data'),
+      findsNothing,
+    );
+
+    expect(find.text('Belum ada kebutuhan yang dikirim.'), findsNothing);
+
+    expect(find.text('Sampaikan Kebutuhan Baru'), findsOneWidget);
+
+    expect(tester.takeException(), isNull);
+  });
 }
