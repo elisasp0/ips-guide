@@ -1,202 +1,570 @@
-
-# IPS-Guide
-
-Aplikasi Panduan Interaktif Layanan Administrasi **Kelurahan Tegalsari, Kota Semarang**.
-
-Proyek individu — Elisa Sandita Putri (23.01.55.0010, Kelas A1) — mata kuliah *Mobile and Web Application Development* (Ganjil 2026/2027).
-
-## Tangkapan Layar
-
-| Tampilan | Tampilan |
-| --- | --- |
-| **Beranda** — sapaan, tiga kartu layanan, dan pintu masuk bantuan. [Lihat screenshot](docs/screenshots/01-beranda.png) | **Pilih Layanan** — tiga layanan dengan keterangan singkat. [Lihat screenshot](docs/screenshots/02-pilih-layanan.png) |
-| **Pertanyaan Panduan** — satu pertanyaan per layar, progres terlihat. [Lihat screenshot](docs/screenshots/03-pertanyaan-panduan.png) | **Hasil Panduan** — status, dokumen yang perlu disiapkan, dan tahapan. [Lihat screenshot](docs/screenshots/04-hasil-panduan.png) |
-| **Mengapa?** — aturan penentu keputusan ditampilkan terbuka. [Lihat screenshot](docs/screenshots/05-mengapa-penjelasan.png) | **Kelola Panduan** (petugas) — aturan, pertanyaan, persyaratan, dan tahapan. [Lihat screenshot](docs/screenshots/06-kelola-panduan.png) |
-| **Sampaikan Kebutuhan** — formulir tervalidasi untuk warga. [Lihat screenshot](docs/screenshots/07-sampaikan-kebutuhan.png) | **Validasi Form Kosong** — pesan kesalahan pada seluruh kolom. [Lihat screenshot](docs/screenshots/08-validasi-form-kosong.png) |
-| **Validasi Nama Mengandung Angka** — sistem menolak nama yang tidak sesuai aturan. [Lihat screenshot](docs/screenshots/09-validasi-nama-mengandung-angka.png) | **Notifikasi Berhasil Dikirim** — pemberitahuan setelah formulir berhasil dikirim. [Lihat screenshot](docs/screenshots/10-notifikasi-berhasil-dikirim.png) |
-| **Daftar Kebutuhan Terkirim** — data kiriman tampil pada daftar aplikasi. [Lihat screenshot](docs/screenshots/11-daftar-kebutuhan-terkirim.png) | |
-
-## Halaman yang Tersedia
-
-Login · Beranda · Pilih Layanan · Pertanyaan Panduan · Hasil Panduan · Kelola Panduan (khusus admin) · Sampaikan Kebutuhan.
-
-## Teknologi
-
-| Komponen | Pemakaian saat ini |
-| --- | --- |
-| Flutter + Dart | Antarmuka aplikasi untuk web dan mobile. |
-| `go_router` | Navigasi dan penjagaan rute berdasarkan sesi/peran. |
-| `flutter_riverpod` | State management dan repository. |
-| Firebase Authentication | Registrasi, login, logout, dan identitas pengguna (UID). |
-| Cloud Firestore | Penyimpanan profil, basis pengetahuan, dan kebutuhan warga. |
-| JSON seed (`assets/seed/`) | Sumber data awal/pembanding isi basis pengetahuan; aplikasi yang diuji telah membaca data dari Firestore. |
-| GitHub | Repositori kode dan riwayat perubahan (commit/push Minggu 10 belum diverifikasi). |
-
-Firebase Hosting **belum diverifikasi/digunakan** dalam pengujian Minggu 10; aplikasi diuji secara lokal di Chrome dengan `flutter run -d chrome`.
-
-## Implementasi Cloud Firestore — Minggu 10
-
-### Collection
-
-| Collection | Fungsi |
-| --- | --- |
-| `users` | Profil pengguna yang berkaitan dengan Firebase Authentication. |
-| `services` | Data tiga layanan utama (KK, KTP-el, Domisili). |
-| `questions` | Pertanyaan panduan. |
-| `rules` | Aturan keputusan panduan (bukan Security Rules). |
-| `requirements` | Katalog persyaratan layanan; 28 ID terlihat dalam verifikasi Console pada 22 November 2026. |
-| `steps` | Tahapan pelayanan. |
-| `kebutuhan_warga` | Kiriman kebutuhan warga yang dapat dibaca kembali oleh pemiliknya. |
-
-### Struktur dokumen `kebutuhan_warga`
-
-| Field | Tipe | Keterangan |
-| --- | --- | --- |
-| `id` | string | Sama dengan ID dokumen. |
-| `pemilikUid` | string | UID pengguna Firebase Auth yang mengirim kebutuhan. |
-| `namaPemohon` | string | Nama pemohon dari formulir. |
-| `serviceId` | string | ID layanan (`kk`, `ktp`, atau `domisili`). |
-| `serviceNama` | string | Nama layanan pada waktu pengiriman. |
-| `pesan` | string | Pesan atau kebutuhan warga. |
-| `dibuatPada` | timestamp | Waktu penyimpanan dari server Firestore. |
-
-Document ID menggunakan ID yang dihasilkan Firestore; tidak menggunakan nomor urut lokal. Struktur aktual ini menggantikan rancangan pra-Firebase yang dahulu menamai collection `kebutuhanWarga` dan merencanakan field `status`, `dibacaPada`, atau `catatanPetugas`. Field-field tambahan tersebut **belum termasuk pada dokumen yang diuji**.
-
-### Keamanan
-
-Cloud Firestore Security Rules telah dikonfigurasi agar pengguna login dapat membaca basis pengetahuan. Perubahan basis pengetahuan dibatasi pada akun dengan `role == 'admin'`. Profil pengguna hanya dapat dibaca oleh pemilik. Dokumen `kebutuhan_warga` hanya boleh dibuat oleh pemilik UID terkait dan dibaca oleh pemilik atau admin. Pembatasan pada akses baca langsung tanpa login diperiksa dari kode Security Rules, **belum diuji sebagai permintaan langsung yang menghasilkan `permission-denied`**.
-
-Penggunaan role admin memerlukan profil pengguna yang sesuai; akun baru membuat profil warga. Aturan keamanan produksi perlu dievaluasi lebih lanjut bila ruang lingkup aplikasi berkembang.
-
-Rancangan historis pra-integrasi masih tersedia pada [`docs/RANCANGAN-ARSITEKTUR.md`](docs/RANCANGAN-ARSITEKTUR.md); bila berbeda dari implementasi di atas, tandai sebagai rancangan lama, bukan kondisi aktif.
-
-## Struktur Proyek
-
-- `lib/app/` — bootstrap aplikasi, tema (style guide bagian 13), dan routing.
-- `lib/domain/` — mesin aturan dan entity (*pure Dart*, tanpa impor Flutter atau Firestore).
-- `lib/data/` — repository, antarmuka, serta implementasi Firebase Authentication dan Cloud Firestore; implementasi in-memory tetap tersedia untuk keperluan pengujian.
-- `lib/features/` — folder fitur berdasarkan halaman aplikasi.
-- `assets/seed/` — data awal berupa JSON untuk aturan panduan.
-- `test/` — pengujian otomatis aplikasi.
-- `docs/` — dokumentasi teknis, desain, pengujian, dan video presentasi.
-
-## Menjalankan Aplikasi
-
-Pastikan Flutter SDK sudah terpasang.
-
-Jalankan perintah berikut melalui terminal pada direktori proyek:
-
-```bash
-flutter pub get
-flutter run -d chrome
-```
-
-### Membangun Versi Web
-
-Untuk membuat versi web siap dijalankan:
-
-```bash
-flutter build web --release
-```
-
-Kemudian jalankan server lokal:
-
-```bash
-cd build/web
-python -m http.server 8080
-```
-
-Buka browser dan akses:
-
-`http://localhost:8080`
-
-## Akun Pengujian
-
-Aplikasi kini menggunakan Firebase Authentication. Akun untuk pengujian dibuat atau digunakan melalui Firebase Authentication, bukan kredensial demo yang dipastikan berlaku di setiap instalasi. **Jangan mencantumkan kata sandi akun dalam README atau commit.**
-
-## Pengujian
-
-### Pengujian manual Minggu 10 — 22 November 2026
-
-Hasil berikut didokumentasikan melalui tangkapan layar aplikasi Chrome dan Firebase Console pada percakapan pengujian. Pengujian berjalan pada proyek Firebase IPS Guide, bukan hanya penyimpanan memori lokal.
-
-| No. | Kasus uji | Hasil yang diharapkan | Hasil nyata | Status |
-| --- | --- | --- | --- | --- |
-| 1 | Login warga dan membuka panduan KK, KTP-el, Domisili | Pertanyaan, hasil aturan, persyaratan, dan tahapan muncul | Ketiga layanan berhasil menampilkan hasil pada skenario yang dicoba. Pada KTP sempat muncul error spasi operator `equals`, lalu hasil KTP berhasil dimuat setelah perbaikan. | Lulus untuk skenario yang diuji |
-| 2 | Create: kirim kebutuhan warga | Data baru muncul di aplikasi dan collection `kebutuhan_warga` | Kiriman simulasi `Warga Uji Firestore` untuk layanan KK muncul, daftar bertambah dari 3 menjadi 4, dan dokumen dengan field terkait terlihat di Firestore Console. | Lulus |
-| 3 | Read & refresh (F5) | Data tersimpan tetap terlihat setelah refresh | Setelah F5, daftar tetap 4 dan kiriman `Warga Uji Firestore` tetap ditampilkan. | Lulus |
-| 4 | Isolasi akun kedua | Akun kedua tidak menampilkan kebutuhan milik akun pertama | Dengan akun warga kedua, daftar kebutuhan menunjukkan 0 dan kiriman akun pertama tidak muncul. | Lulus pada UI yang diuji |
-| 5 | Akses aplikasi tanpa login (Incognito) | Halaman yang dilindungi mengarahkan ke login | Di Incognito, aplikasi menampilkan halaman login tanpa data warga. | Lulus untuk proteksi navigasi |
-| 6 | Security Rules: baca langsung Firestore tanpa sesi | Permintaan baca ditolak (`permission-denied`) | Kode Security Rules mewajibkan autentikasi, tetapi simulasi/permintaan langsung tanpa login belum dijalankan. | Belum diuji langsung |
-
-**Catatan:** Pengujian UI akun kedua tidak menggantikan pengujian Security Rules secara langsung. Foto Console juga membuktikan keberadaan dokumen saat diverifikasi, bukan kelengkapan isi semua dokumen dalam semua collection.
-
-### Pengujian otomatis — 22 November 2026
-
-Pengujian otomatis dilakukan pada versi aplikasi IPS Guide yang telah terintegrasi dengan Firebase Authentication dan Cloud Firestore.
-
-**Hasil pengujian:**
-
-- `flutter test`: **159 pengujian berhasil** (All tests passed).
-- `flutter analyze`: **41 temuan berkategori info**, tanpa error maupun warning.
-- Temuan analyzer meliputi 20 penggunaan API yang ditandai deprecated, 20 penggunaan `print()` untuk debugging, dan satu saran penyederhanaan constructor.
-
-Secara fungsional, seluruh pengujian otomatis berhasil. Temuan analyzer dicatat sebagai pekerjaan perapian kode untuk pengembangan berikutnya.
-
-Dokumentasi lama pengujian formulir: [`docs/UJI-FORM.md`](docs/UJI-FORM.md).
-
-### Bukti yang perlu disimpan untuk pengumpulan
-
-- Screenshot Firebase Console yang menunjukkan collection `users`, `services`, `questions`, `rules`, `requirements`, `steps`, dan `kebutuhan_warga` beserta dokumen relevan.
-- Screenshot pengiriman kebutuhan warga, dokumen Firestore baru, dan daftar kebutuhan setelah F5.
-- Screenshot daftar kosong pada akun warga kedua dan halaman login Incognito.
-- Bila sudah dilakukan, bukti uji akses tanpa autentikasi yang mendapat `permission-denied`.
-- Minimal dua commit baru dan `git push` ke repository GitHub sesuai arahan Minggu 10; statusnya belum diverifikasi.
-
-## Dokumentasi Lain
-
-Dokumentasi pendukung proyek tersedia pada folder `docs/`:
-
-- [`docs/RANCANGAN-ARSITEKTUR.md`](docs/RANCANGAN-ARSITEKTUR.md) — rancangan arsitektur, mesin aturan, dan tahapan pengerjaan.
-- [`docs/RENCANA-VIDEO.md`](docs/RENCANA-VIDEO.md) — rencana video presentasi UTS.
-- [`docs/NASKAH-VIDEO.md`](docs/NASKAH-VIDEO.md) — naskah narasi beserta penanda waktu.
-- [`docs/UJI-FORM.md`](docs/UJI-FORM.md) — dokumentasi pengujian formulir.
-
-## Video Presentasi UTS
-
-Video presentasi aplikasi IPS-Guide dapat ditonton melalui YouTube berikut:
-
-[**Tonton Video Presentasi UTS IPS-Guide di YouTube**](https://youtu.be/EnlbKMQutEw)
-
-Status akses: **Unlisted (Tidak Publik)**.
-
-Video mencakup penjelasan latar belakang permasalahan, target pengguna, ruang lingkup aplikasi, demonstrasi fitur, rancangan penyimpanan data, serta penutup proyek.
-
-## Artefak Desain (Minggu 2–4)
-
-Berkas asli tugas mingguan disalin ke dalam repositori sebagai dokumentasi proses perancangan aplikasi.
-
-| Artefak | Berkas | Isi |
-| --- | --- | --- |
-| Persona | [`docs/desain/minggu-02-persona-user-story.docx`](docs/desain/minggu-02-persona-user-story.docx) | Satu persona warga dengan pemisahan temuan dan asumsi. |
-| User Story | [`docs/desain/minggu-02-persona-user-story.docx`](docs/desain/minggu-02-persona-user-story.docx) | Lima user story beserta kriteria penerimaan. |
-| User Flow & Sitemap | [`docs/desain/minggu-03-user-flow-sitemap.docx`](docs/desain/minggu-03-user-flow-sitemap.docx) | Alur inti Login hingga Hasil Panduan dengan cabang alternatif dan sitemap. |
-| Wireframe & Gaya Visual | [`docs/desain/minggu-04-wireframe-figma.docx`](docs/desain/minggu-04-wireframe-figma.docx) | Frame mobile semua halaman utama, keadaan galat, style guide mini, versi web, dan sambungan prototipe. |
-
-### Rancangan UI di Figma
-
-Rancangan antarmuka aplikasi dapat dilihat melalui tautan berikut:
-
-[Wireframe IPS-Guide — Figma](https://www.figma.com/design/R4cNNK3IPYIFB5Hwm3dVp5/23.01.55.0010-%E2%80%93-IPS-Guide-%E2%80%93-Wireframe?node-id=0-1&t=4gIjUGHjf0mNF3NS-1)
-
-**Catatan:** Diagram alur pada dokumen Minggu 3 berhenti pada halaman Hasil Panduan. Halaman Kelola Panduan (H6) dan Sampaikan Kebutuhan (H7) ditambahkan setelah dokumen tersebut dibuat.
-
-## Batasan Proyek
-
-IPS-Guide merupakan media panduan interaktif, **bukan sistem penerbitan dokumen administrasi kependudukan resmi**. Aplikasi tidak terintegrasi dengan SIAK dan tidak melakukan transaksi layanan administrasi resmi.
-
-Firebase Authentication dan Cloud Firestore **sudah terintegrasi** pada versi yang diuji 22 November 2026. Firebase Hosting belum diverifikasi; demonstrasi Minggu 10 dijalankan secara lokal di Chrome. Fungsi Create dan Read kebutuhan warga sudah teruji, sedangkan Update/Delete bukan ruang lingkup pengujian Minggu 10. Pengujian langsung penolakan akses Firestore tanpa login serta audit seluruh skenario aturan panduan masih perlu dilakukan.
+﻿# IPS-Guide - Aplikasi Panduan Interaktif Layanan Administrasi (Mobile & Web)
+
+Aplikasi panduan interaktif layanan administrasi Kelurahan Tegalsari, Kota Semarang, berbasis Flutter dan Firebase. Aplikasi membantu warga memahami persyaratan pelayanan, menyampaikan kebutuhan, serta memantau keputusan admin.
+
+**Identitas Pengembang**
+
+- Nama: Elisa Sandita Putri
+- NIM: 23.01.55.0010
+- Kelas: A1
+- Program Studi: Sistem Informasi
+- Universitas Stikubank (UNISBANK) Semarang
+- Mata Kuliah: Mobile and Web Application Development
+- Semester: Ganjil 2026/2027
+
+**Akses dan Status Verifikasi**
+
+- Demo Web Publik: [https://ips-guide-2301550010.web.app](https://ips-guide-2301550010.web.app)
+- Repository GitHub: [https://github.com/elisasp0/ips-guide](https://github.com/elisasp0/ips-guide)
+- Flutter: 3.50.0
+- Dart: 3.14.0
+- Flutter Test: 198 lulus.
+- Firestore Rules Test: 20 lulus.
+- Flutter Analyze: 0 error, 0 warning, 26 info.
+- Build Web Release: berhasil.
+- Firebase Hosting: berhasil.
+- Versi: Minggu 15 - 21 Desember 2026.
 
 ---
 
-**IPS-Guide — Panduan Interaktif Layanan Administrasi Kelurahan Tegalsari.**
+## 1. Masalah & Solusi
+
+Warga sering mengalami kesulitan dalam memahami persyaratan dan tahapan administrasi kependudukan karena kebutuhan setiap pemohon dapat berbeda. Informasi yang kurang jelas dapat menyebabkan warga datang ke kantor kelurahan dengan dokumen yang belum lengkap.
+
+IPS-Guide menyediakan panduan interaktif berdasarkan kondisi warga, informasi persyaratan, tahapan pelayanan, serta fasilitas penyampaian kebutuhan yang dapat ditindaklanjuti oleh admin.
+
+| Peran | Antarmuka | Fitur Utama |
+| --- | --- | --- |
+| Warga (`warga`) | Beranda, Layanan, Panduan, Riwayat | Panduan KTP-el, KK dan Domisili, formulir kebutuhan, validasi, pencarian, filter, edit dan hapus pengajuan Menunggu, serta catatan keputusan admin. |
+| Pengelola (`admin`) | Panel Administrasi | Dashboard pelayanan, persetujuan dan penolakan pengajuan, catatan keputusan, serta pengelolaan basis pengetahuan. |
+
+### Dashboard Pelayanan
+
+Dashboard menggunakan data aktual dari Cloud Firestore.
+
+| Indikator | Hasil Saat Pengujian |
+| --- | --- |
+| Total pengajuan | 9 |
+| Menunggu | 6 |
+| Disetujui | 2 |
+| Ditolak | 1 |
+| Tingkat persetujuan | 66,7% |
+| Tingkat penyelesaian | 33,3% |
+| Pengajuan KTP-el | 5 |
+| Pengajuan KK | 4 |
+
+Tingkat persetujuan dihitung dari jumlah pengajuan disetujui dibagi jumlah pengajuan yang sudah diproses.
+
+Tingkat penyelesaian dihitung dari jumlah pengajuan yang sudah diproses dibagi total pengajuan.
+
+Statistik jenis layanan menunjukkan jumlah permintaan warga, bukan utilisasi kapasitas petugas. Angka dapat berubah sesuai data Firestore.
+
+---
+
+## 2. Arsitektur, Skema Data, & Keamanan
+
+### Tech Stack
+
+| Teknologi | Fungsi |
+| --- | --- |
+| Flutter dan Dart | Pengembangan antarmuka mobile dan web |
+| Material Design | Komponen antarmuka aplikasi |
+| GoRouter | Navigasi dan perlindungan rute |
+| Riverpod | State management dan dependency injection |
+| Firebase Authentication | Registrasi, login, logout dan identitas pengguna |
+| Cloud Firestore | Penyimpanan profil, basis pengetahuan dan pengajuan |
+| Firebase Hosting | Publikasi aplikasi web |
+| Firebase Emulator Suite | Pengujian keamanan Firestore |
+| GitHub | Version control dan dokumentasi |
+
+Antarmuka menggunakan NavigationBar pada layar kecil dan NavigationRail pada layar lebar.
+
+### Arsitektur Aplikasi
+
+```mermaid
+flowchart TD
+    A[Flutter UI] --> B[Riverpod Provider]
+    B --> C[Repository dan Service]
+    C --> D[Firebase Authentication]
+    C --> E[Cloud Firestore]
+    F[Firestore Security Rules] --> E
+    G[Firebase Hosting] --> A
+```
+
+Mesin aturan panduan dan perhitungan KPI dipisahkan dari antarmuka sehingga dapat diuji secara otomatis.
+
+### Koleksi Cloud Firestore
+
+| Collection | Fungsi |
+| --- | --- |
+| `users` | Profil pengguna dan role |
+| `services` | Master layanan administrasi |
+| `questions` | Pertanyaan panduan |
+| `rules` | Aturan keputusan panduan |
+| `requirements` | Persyaratan dokumen |
+| `steps` | Tahapan pelayanan |
+| `kebutuhan_warga` | Pengajuan dan keputusan admin |
+
+Collection `rules` merupakan basis aturan panduan, bukan Firestore Security Rules.
+
+### Struktur Dokumen Pengajuan
+
+| Field | Tipe | Keterangan |
+| --- | --- | --- |
+| `id` | string | ID dokumen |
+| `pemilikUid` | string | UID pemilik pengajuan |
+| `namaPemohon` | string | Nama pemohon |
+| `serviceId` | string | ID layanan |
+| `serviceNama` | string | Nama layanan |
+| `pesan` | string | Isi kebutuhan warga |
+| `dibuatPada` | timestamp | Waktu pembuatan |
+| `status` | string | Menunggu, Disetujui, Ditolak |
+| `diubahPada` | timestamp/null | Waktu perubahan |
+| `catatanAdmin` | string/opsional | Catatan keputusan |
+| `diprosesPada` | timestamp/opsional | Waktu keputusan |
+| `diprosesOleh` | string/opsional | UID admin |
+
+### Keamanan Multi-Role (RBAC 3 Lapis)
+
+1. **UI dan Routing:** Menu Admin hanya tampil bagi akun admin. Pengguna warga tidak dapat mengakses rute admin.
+2. **Repository:** Repository pengajuan admin memeriksa role, validasi catatan dan status pengajuan sebelum melakukan transaksi keputusan.
+3. **Server:** Firestore Security Rules membatasi akses berdasarkan autentikasi, kepemilikan dokumen dan role pengguna.
+
+Ketentuan keamanan:
+
+- Registrasi melalui aplikasi menghasilkan akun warga.
+- Pengguna tidak dapat menaikkan role sendiri menjadi admin.
+- Warga hanya dapat membaca pengajuan miliknya.
+- Warga hanya dapat mengubah atau menghapus pengajuan sendiri yang masih Menunggu.
+- Admin dapat membaca seluruh pengajuan dan memberikan keputusan.
+- Pengajuan yang sudah diproses tidak dapat diputuskan ulang.
+- Perubahan basis pengetahuan hanya diperbolehkan untuk admin.
+
+Security Rules telah dipublikasikan dan diuji melalui 20 skenario Firebase Emulator.
+
+---
+
+## 3. Cara Menjalankan Lokal
+
+### Prasyarat
+
+- Flutter SDK dan Dart.
+- Google Chrome.
+- Node.js dan npm.
+- Firebase CLI.
+- Java 21 untuk Firebase Emulator.
+
+### Langkah Menjalankan
+
+Clone repository:
+
+```bash
+git clone https://github.com/elisasp0/ips-guide.git
+cd ips-guide
+```
+
+Unduh dependensi:
+
+```bash
+flutter pub get
+```
+
+Pastikan konfigurasi Firebase pada `lib/firebase_options.dart` sesuai dengan proyek yang digunakan.
+
+Aktifkan Firebase Authentication Email/Password dan siapkan Cloud Firestore beserta data basis pengetahuan apabila menggunakan proyek Firebase baru.
+
+Jalankan aplikasi:
+
+```bash
+flutter run -d chrome
+```
+
+### Pemeriksaan Kualitas Kode
+
+```bash
+flutter analyze
+flutter test
+```
+
+### Pengujian Firestore Rules
+
+Jalankan emulator pada terminal pertama:
+
+```powershell
+firebase.cmd emulators:start --only firestore --project ips-guide-2301550010
+```
+
+Pada terminal kedua:
+
+```powershell
+cd firestore-tests
+npm.cmd ci
+node --test rules.test.cjs
+```
+
+Pengujian menggunakan emulator lokal pada port 8080. Skrip membersihkan data emulator sebelum setiap kasus pengujian. Jangan gunakan emulator yang berisi data penting.
+
+---
+
+## 4. Panduan Penggunaan & Aktivasi Akun Admin
+
+### A. Alur Warga
+
+1. Buka website IPS-Guide.
+2. Registrasi akun apabila belum memiliki akun.
+3. Login menggunakan email dan kata sandi.
+4. Pilih layanan KTP-el, KK atau Domisili.
+5. Jawab pertanyaan panduan sesuai kondisi pemohon.
+6. Baca hasil panduan, persyaratan dan tahapan pelayanan.
+7. Isi formulir kebutuhan warga.
+8. Kirim pengajuan.
+9. Buka menu Riwayat untuk memantau status.
+10. Gunakan pencarian dan filter sesuai kebutuhan.
+11. Baca catatan admin setelah pengajuan diproses.
+
+Pengajuan Menunggu dapat diedit atau dihapus. Pengajuan Disetujui dan Ditolak tidak dapat diubah kembali oleh warga.
+
+### B. Mengaktifkan Akun Admin
+
+Aktivasi hanya dilakukan oleh pengelola Firebase yang berwenang.
+
+1. Buat akun melalui halaman registrasi.
+2. Buka Firebase Console.
+3. Pilih project `ips-guide-2301550010`.
+4. Buka Cloud Firestore.
+5. Pilih collection `users`.
+6. Pilih dokumen berdasarkan UID akun.
+7. Ubah field `role` menjadi `admin`.
+8. Login ulang menggunakan akun tersebut.
+
+Kredensial admin tidak dicantumkan dalam repository.
+
+### C. Alur Admin
+
+1. Login menggunakan akun admin.
+2. Pilih menu Admin.
+3. Buka Dashboard Pelayanan untuk melihat KPI.
+4. Buka Pengajuan Warga untuk melihat seluruh pengajuan.
+5. Pilih pengajuan berstatus Menunggu.
+6. Klik Setujui atau Tolak.
+7. Masukkan catatan keputusan.
+8. Konfirmasi keputusan.
+9. Gunakan Kelola Panduan untuk mengelola basis pengetahuan.
+
+Catatan persetujuan bersifat opsional. Alasan penolakan wajib minimal 5 karakter setelah dipangkas oleh aplikasi. Panjang catatan maksimal 300 karakter.
+
+Keputusan admin akan tampil pada riwayat pengajuan warga.
+
+Panduan lengkap: [Panduan Pengguna IPS-Guide](docs/minggu-15/panduan-pengguna.md).
+
+---
+
+## 5. Build & Deploy ke Firebase Hosting
+
+### Pemeriksaan Sebelum Deployment
+
+```powershell
+flutter analyze
+flutter test
+```
+
+### Instalasi Firebase CLI
+
+```powershell
+npm.cmd install -g firebase-tools
+firebase.cmd login --reauth
+firebase.cmd projects:list
+```
+
+### Build Web Release
+
+```powershell
+flutter build web --release
+```
+
+### Deployment Hosting dan Security Rules
+
+```powershell
+firebase.cmd deploy --only hosting,firestore:rules --project ips-guide-2301550010
+```
+
+Untuk perubahan antarmuka saja:
+
+```powershell
+firebase.cmd deploy --only hosting --project ips-guide-2301550010
+```
+
+Deployment membutuhkan akun Firebase yang memiliki izin pada proyek.
+
+Konfigurasi Hosting menggunakan direktori `build/web` dan SPA rewrite menuju `/index.html`.
+
+### Hasil Deployment
+
+- Build web release: berhasil.
+- Publikasi Firestore Security Rules: berhasil.
+- Firebase Hosting: berhasil.
+- Login warga dan admin: berhasil.
+- Navigasi Admin pada website publik: berhasil.
+- Pembatasan akses admin oleh warga: berhasil.
+
+**Website aktif: [IPS-Guide](https://ips-guide-2301550010.web.app)**
+
+---
+
+## 6. Struktur Proyek
+
+```text
+ips_guide/
+|-- firebase.json
+|-- firestore.rules
+|-- .firebaserc
+|-- lib/
+|   |-- main.dart
+|   |-- firebase_options.dart
+|   |-- app/
+|   |   |-- router.dart
+|   |   `-- shell.dart
+|   |-- domain/
+|   |   `-- entities/
+|   |       `-- kebutuhan_warga.dart
+|   |-- data/
+|   |   `-- repositories/
+|   |       |-- admin_kebutuhan_repository.dart
+|   |       |-- firebase_auth_repository.dart
+|   |       `-- firestore_knowledge_base_repository.dart
+|   |-- services/
+|   |   `-- layanan_firestore.dart
+|   `-- features/
+|       |-- auth/
+|       |-- kebutuhan/
+|       `-- admin/
+|           |-- application/
+|           |   |-- admin_providers.dart
+|           |   `-- admin_dashboard_metrics.dart
+|           `-- presentation/
+|               |-- admin_page.dart
+|               |-- admin_dashboard_page.dart
+|               `-- admin_pengajuan_page.dart
+|-- assets/
+|   `-- seed/
+|-- test/
+|   `-- admin/
+|       |-- admin_page_test.dart
+|       |-- admin_dashboard_metrics_test.dart
+|       `-- admin_pengajuan_page_test.dart
+|-- firestore-tests/
+|   |-- package.json
+|   |-- package-lock.json
+|   `-- rules.test.cjs
+|-- docs/
+|   |-- desain/
+|   |-- screenshots/
+|   |-- minggu-14/
+|   `-- minggu-15/
+|       |-- screenshots/
+|       |-- test-case.md
+|       |-- bug-log.md
+|       `-- panduan-pengguna.md
+`-- README.md
+```
+
+Struktur tersebut menampilkan bagian utama proyek dan file yang berkaitan dengan pengembangan Minggu 15.
+
+---
+
+## 7. Pengujian & Pemecahan Masalah Singkat
+
+### Hasil Pengujian Otomatis
+
+| Pengujian | Lulus | Gagal |
+| --- | --- | --- |
+| Flutter Test | 198 | 0 |
+| Firestore Rules Test | 20 | 0 |
+| Total | 218 | 0 |
+
+### Hasil Analisis Kode
+
+| Kategori | Jumlah |
+| --- | --- |
+| Error | 0 |
+| Warning | 0 |
+| Info | 26 |
+
+Temuan kategori info terdiri dari 25 informasi deprecated Material dan satu saran constructor. Target analyzer tanpa temuan belum tercapai.
+
+### Pengujian Manual
+
+| Skenario | Status |
+| --- | --- |
+| Login warga dan admin | PASS |
+| Persetujuan pengajuan | PASS |
+| Validasi alasan penolakan | PASS |
+| Penolakan pengajuan | PASS |
+| Catatan admin pada riwayat | PASS |
+| Pencarian dan filter | PASS |
+| Pembatasan akses admin | PASS |
+| Dashboard data Firestore | PASS |
+| Website publik | PASS |
+| Navigasi admin website publik | PASS |
+
+Persetujuan dan penolakan diuji pada versi lokal yang terhubung ke Firestore. Hasil keputusan juga berhasil ditampilkan pada website publik.
+
+### Pemecahan Masalah
+
+| Gejala | Solusi |
+| --- | --- |
+| Firebase CLI tidak dapat dijalankan di PowerShell | Gunakan firebase.cmd |
+| 401 Unauthenticated | Jalankan firebase.cmd login --reauth |
+| Login tidak berhasil | Periksa Email/Password Authentication dan kredensial |
+| Permission denied | Periksa role, kepemilikan data dan Firestore Rules |
+| Menu Admin tidak muncul | Pastikan field role bernilai admin |
+| Website menampilkan versi lama | Muat ulang atau gunakan Incognito |
+| Halaman 404 saat refresh | Periksa konfigurasi SPA rewrite |
+| Data gagal dimuat | Periksa koneksi dan gunakan Coba Lagi jika tersedia |
+| Refresh browser saat offline gagal | Sambungkan kembali koneksi internet |
+
+### Dokumentasi Pengujian
+
+- [Test Case Minggu 15](docs/minggu-15/test-case.md)
+- [Bug Log Minggu 15](docs/minggu-15/bug-log.md)
+- [Panduan Pengguna](docs/minggu-15/panduan-pengguna.md)
+- [Test Case Minggu 14](docs/minggu-14/test-case.md)
+- [Bug Log Minggu 14](docs/minggu-14/bug-log.md)
+
+---
+
+## 8. Tangkapan Layar
+
+### A. Antarmuka Panduan Warga
+
+| Beranda | Pilih Layanan |
+| --- | --- |
+| ![Beranda](docs/screenshots/01-beranda.png) | ![Pilih Layanan](docs/screenshots/02-pilih-layanan.png) |
+
+| Pertanyaan Panduan | Hasil Panduan |
+| --- | --- |
+| ![Pertanyaan](docs/screenshots/03-pertanyaan-panduan.png) | ![Hasil](docs/screenshots/04-hasil-panduan.png) |
+
+Tangkapan layar di atas merupakan dokumentasi versi pengembangan sebelumnya.
+
+### B. Website Publik
+
+**Halaman Login**
+
+![Login Publik](docs/minggu-15/screenshots/16-halaman-login-website-publik.png)
+
+**Beranda Warga**
+
+![Beranda Publik](docs/minggu-15/screenshots/17-beranda-warga-website-publik.png)
+
+**Riwayat Pengajuan**
+
+![Riwayat Publik](docs/minggu-15/screenshots/18-riwayat-warga-website-publik.png)
+
+**Filter Status Ditolak**
+
+![Filter](docs/minggu-15/screenshots/19-filter-ditolak-website-publik.png)
+
+### C. Dashboard dan Persetujuan Admin
+
+**Panel Administrasi**
+
+![Panel Admin](docs/minggu-15/screenshots/01-panel-administrasi.png)
+
+**Dashboard Pelayanan**
+
+![Dashboard](docs/minggu-15/screenshots/09-dashboard-kpi-terbaru.png)
+
+**Daftar Pengajuan Warga**
+
+![Pengajuan](docs/minggu-15/screenshots/03-pengajuan-warga.png)
+
+**Hasil Persetujuan Admin**
+
+![Persetujuan](docs/minggu-15/screenshots/04-hasil-persetujuan-admin.png)
+
+**Validasi Alasan Penolakan**
+
+![Validasi](docs/minggu-15/screenshots/05-validasi-alasan-penolakan.png)
+
+### D. Bukti Keamanan dan Pengujian Otomatis
+
+**Pengujian RBAC**
+
+![RBAC](docs/minggu-15/screenshots/08b-hasil-pengujian-rbac.png)
+
+**Flutter Test - 198 Pengujian Lulus**
+
+![Flutter Test](docs/minggu-15/screenshots/11-hasil-flutter-test-final.png)
+
+**Firestore Rules - 20 Pengujian Lulus**
+
+![Firestore Test](docs/minggu-15/screenshots/13-hasil-pengujian-firestore-rules.png)
+
+### E. Bukti Build dan Deployment
+
+**Build Web Release**
+
+![Build Web](docs/minggu-15/screenshots/14-hasil-build-web-release.png)
+
+**Firebase Hosting**
+
+![Deployment](docs/minggu-15/screenshots/15-hasil-deployment-firebase.png)
+
+Seluruh bukti tambahan tersedia pada [folder screenshot Minggu 15](docs/minggu-15/screenshots/).
+
+---
+
+## Dokumentasi Desain dan Presentasi
+
+### Artefak Desain
+
+| Artefak | Dokumen |
+| --- | --- |
+| Persona dan User Story | [Minggu 2](docs/desain/minggu-02-persona-user-story.docx) |
+| User Flow dan Sitemap | [Minggu 3](docs/desain/minggu-03-user-flow-sitemap.docx) |
+| Wireframe dan Gaya Visual | [Minggu 4](docs/desain/minggu-04-wireframe-figma.docx) |
+| Rancangan Arsitektur | [Dokumentasi](docs/RANCANGAN-ARSITEKTUR.md) |
+| Pengujian Formulir | [Dokumentasi](docs/UJI-FORM.md) |
+
+### Figma
+
+[Rancangan Wireframe IPS-Guide](https://www.figma.com/design/R4cNNK3IPYIFB5Hwm3dVp5/23.01.55.0010-%E2%80%93-IPS-Guide-%E2%80%93-Wireframe?node-id=0-1&t=4gIjUGHjf0mNF3NS-1)
+
+### Video Presentasi UTS
+
+[Video Presentasi IPS-Guide](https://youtu.be/EnlbKMQutEw)
+
+Status video: Unlisted.
+
+- [Rencana Video](docs/RENCANA-VIDEO.md)
+- [Naskah Video](docs/NASKAH-VIDEO.md)
+
+---
+
+## Batasan dan Pengembangan Selanjutnya
+
+- IPS-Guide merupakan proyek akademik, bukan sistem penerbitan dokumen kependudukan resmi.
+- Aplikasi tidak terintegrasi dengan SIAK.
+- Persetujuan pengajuan bukan penerbitan dokumen resmi.
+- Refresh browser ketika offline masih menjadi keterbatasan.
+- Flutter Analyze masih memiliki 26 temuan kategori info.
+- Statistik layanan mengukur permintaan, bukan kapasitas pelayanan.
+- Pengujian keamanan mencakup skenario terpilih, bukan audit keamanan menyeluruh.
+- Pengujian perangkat mobile fisik pada versi deployment terbaru belum dikonfirmasi.
+
+---
+
+## Lisensi & Kredit
+
+Dikembangkan oleh Elisa Sandita Putri (23.01.55.0010) sebagai proyek individu mata kuliah Mobile and Web Application Development, Program Studi Sistem Informasi, Universitas Stikubank (UNISBANK) Semarang.
+
+Struktur dokumentasi mengacu pada contoh proyek RoomBook yang disediakan dosen pengampu:
+
+[Repository RoomBook - Referensi Pembelajaran](https://github.com/iggbudi/orderruangan)
+
+Proyek dikembangkan untuk keperluan pembelajaran akademik. Lisensi distribusi khusus belum ditetapkan.
+
+---
+
+**IPS-Guide - Panduan Interaktif Layanan Administrasi Kelurahan Tegalsari.**
