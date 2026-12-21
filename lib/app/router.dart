@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/widgets/simple_pages.dart';
+import '../features/admin/presentation/admin_dashboard_page.dart';
 import '../features/admin/presentation/admin_page.dart';
+import '../features/admin/presentation/admin_pengajuan_page.dart';
 import '../features/admin/presentation/kelola_layanan_page.dart';
 import '../features/auth/application/auth_controller.dart';
 import '../features/auth/presentation/login_page.dart';
@@ -15,10 +17,11 @@ import '../features/result/presentation/hasil_page.dart';
 import '../features/services/presentation/service_list_page.dart';
 import 'shell.dart';
 
-/// Navigasi IPS Guide — Minggu 12.
-/// Mendukung alur bisnis inti dan Riwayat Kebutuhan.
+/// Navigasi IPS Guide - Minggu 15.
+/// Mendukung alur bisnis inti, riwayat, Multi-Role,
+/// Dashboard Admin, dan pengelolaan pengajuan warga.
 ///
-/// Guard navigasi tetap menggunakan autentikasi.
+/// Guard navigasi menggunakan autentikasi dan role.
 /// Keamanan data tetap ditentukan oleh Firestore Rules.
 final routerProvider = Provider<GoRouter>((ref) {
   final pemicu = ValueNotifier<int>(0);
@@ -41,6 +44,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
 
       final diSplash = state.matchedLocation == '/splash';
+
       // Pengguna belum login.
       if (auth.status != AuthStatus.masuk) {
         return diLogin ? null : '/login';
@@ -49,7 +53,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Pengguna sudah login.
       if (diLogin || diSplash) return '/';
 
-      // Halaman admin hanya untuk pengguna admin.
+      // Seluruh halaman Admin hanya untuk role Admin.
       if (state.matchedLocation.startsWith('/admin') && !auth.isAdmin) {
         return '/';
       }
@@ -58,7 +62,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
 
     routes: [
-      // Halaman Splash selama pemeriksaan autentikasi.
+      // Halaman Splash.
       GoRoute(
         path: '/splash',
         name: 'splash',
@@ -114,7 +118,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
 
-          // Minggu 12 — Halaman Riwayat Kebutuhan.
+          // Halaman Riwayat Kebutuhan.
           GoRoute(
             path: '/riwayat',
             name: 'riwayat',
@@ -145,12 +149,27 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const HasilPage(),
       ),
 
-      // Halaman administrasi.
+      // Halaman utama administrasi.
       GoRoute(
         path: '/admin',
         name: 'admin',
         builder: (context, state) => const AdminPage(),
         routes: [
+          // Minggu 15 - Dashboard Admin.
+          GoRoute(
+            path: 'dashboard',
+            name: 'admin-dashboard',
+            builder: (context, state) => const AdminDashboardPage(),
+          ),
+
+          // Minggu 15 - Pengajuan Warga.
+          GoRoute(
+            path: 'pengajuan',
+            name: 'admin-pengajuan',
+            builder: (context, state) => const AdminPengajuanPage(),
+          ),
+
+          // Pengelolaan basis pengetahuan layanan.
           GoRoute(
             path: ':serviceId',
             name: 'admin-layanan',

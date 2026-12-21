@@ -63,3 +63,9 @@ google-services.json.orig
 
 # Workspace asisten AI (data lokal)
 .workbuddy-ai/
+
+# Firestore Emulator testing
+node_modules/
+firestore-debug.log
+ui-debug.log
+firebase-debug.log

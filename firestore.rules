@@ -1,0 +1,204 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Memeriksa apakah pengguna adalah admin.
+    function isAdmin() {
+      return request.auth != null
+        && exists(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        )
+        && get(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        ).data.role == 'admin';
+    }
+
+    // DATA PROFIL PENGGUNA
+    match /users/{userId} {
+      allow read: if request.auth != null
+        && request.auth.uid == userId;
+
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == 'warga'
+        && request.resource.data.nama is string
+        && request.resource.data.nama.size() > 0;
+
+      // Role tidak dapat diubah melalui aplikasi.
+      allow update, delete: if false;
+    }
+
+    // DATA LAYANAN
+    match /services/{serviceId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    // DATA PERTANYAAN
+    match /questions/{questionId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    // DATA ATURAN
+    match /rules/{ruleId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    // DATA PERSYARATAN
+    match /requirements/{requirementId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    // DATA TAHAPAN
+    match /steps/{stepId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    // DATA KEBUTUHAN WARGA
+    match /kebutuhan_warga/{kebutuhanId} {
+
+      // Memastikan pengguna adalah pemilik kebutuhan.
+      function pemilikKebutuhan() {
+        return request.auth != null
+          && resource.data.pemilikUid == request.auth.uid;
+      }
+
+      // Data lama tanpa status dianggap Menunggu.
+      function masihMenunggu() {
+        return resource.data.get('status', 'Menunggu')
+          == 'Menunggu';
+      }
+
+      // Validasi isi kebutuhan warga.
+      function dataValid() {
+        return request.resource.data.namaPemohon is string
+          && request.resource.data.namaPemohon.size() >= 3
+          && request.resource.data.namaPemohon.size() <= 60
+          && request.resource.data.serviceId is string
+          && request.resource.data.serviceId.size() > 0
+          && request.resource.data.serviceNama is string
+          && request.resource.data.serviceNama.size() > 0
+          && request.resource.data.pesan is string
+          && request.resource.data.pesan.size() >= 10
+          && request.resource.data.pesan.size() <= 300;
+      }
+
+      // MINGGU 15: Validasi keputusan Admin.
+      function keputusanAdminValid() {
+        return request.resource.data.keys().hasAll([
+          'status',
+          'catatanAdmin',
+          'diprosesPada',
+          'diprosesOleh'
+        ])
+
+        && request.resource.data.status in [
+          'Disetujui',
+          'Ditolak'
+        ]
+
+        && request.resource.data.catatanAdmin is string
+        && request.resource.data.catatanAdmin.size() <= 300
+
+        // Penolakan wajib memiliki alasan minimal 5 karakter.
+        && (
+          request.resource.data.status == 'Disetujui'
+          || (
+            request.resource.data.catatanAdmin.size() >= 5
+            && request.resource.data.catatanAdmin.matches(
+              '(?s).*[^\\s].*'
+            )
+          )
+        )
+
+        // Waktu keputusan harus menggunakan waktu server.
+        && request.resource.data.diprosesPada is timestamp
+        && request.resource.data.diprosesPada == request.time
+
+        // Identitas Admin harus sesuai akun yang sedang login.
+        && request.resource.data.diprosesOleh == request.auth.uid;
+      }
+
+      // BACA: pemilik atau Admin.
+      allow read: if request.auth != null
+        && (
+          isAdmin()
+          || resource.data.pemilikUid == request.auth.uid
+        );
+
+      // TAMBAH: pengguna membuat kebutuhan miliknya.
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasAll([
+          'id',
+          'pemilikUid',
+          'namaPemohon',
+          'serviceId',
+          'serviceNama',
+          'pesan',
+          'dibuatPada',
+          'status',
+          'diubahPada'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'id',
+          'pemilikUid',
+          'namaPemohon',
+          'serviceId',
+          'serviceNama',
+          'pesan',
+          'dibuatPada',
+          'status',
+          'diubahPada'
+        ])
+        && request.resource.data.id == kebutuhanId
+        && request.resource.data.pemilikUid == request.auth.uid
+        && request.resource.data.dibuatPada is timestamp
+        && request.resource.data.status == 'Menunggu'
+        && request.resource.data.diubahPada == null
+        && dataValid();
+
+      // EDIT WARGA: hanya pemilik dan masih Menunggu.
+      allow update: if pemilikKebutuhan()
+        && masihMenunggu()
+        && request.resource.data.diff(resource.data)
+             .affectedKeys().hasOnly([
+               'namaPemohon',
+               'serviceId',
+               'serviceNama',
+               'pesan',
+               'diubahPada'
+             ])
+        && request.resource.data.diubahPada is timestamp
+        && dataValid();
+
+      // MINGGU 15: PERSETUJUAN DAN PENOLAKAN ADMIN.
+      allow update: if isAdmin()
+        && masihMenunggu()
+        && request.resource.data.diff(resource.data)
+             .affectedKeys().hasOnly([
+               'status',
+               'catatanAdmin',
+               'diprosesPada',
+               'diprosesOleh'
+             ])
+        && keputusanAdminValid();
+
+      // HAPUS: hanya pemilik dan masih Menunggu.
+      allow delete: if pemilikKebutuhan()
+        && masihMenunggu();
+    }
+
+    // Collection lain tidak dapat diakses secara default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

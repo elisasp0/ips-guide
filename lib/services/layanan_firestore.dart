@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../domain/entities/guidance_service.dart';
@@ -8,9 +7,8 @@ import '../domain/entities/kebutuhan_warga.dart';
 class LayananFirestore {
   final FirebaseFirestore _firestore;
 
-  LayananFirestore({
-    FirebaseFirestore? firestore,
-  }) : _firestore = firestore ?? FirebaseFirestore.instance;
+  LayananFirestore({FirebaseFirestore? firestore})
+    : _firestore = firestore ?? FirebaseFirestore.instance;
 
   /// Collection layanan administrasi.
   CollectionReference<Map<String, dynamic>> get _services =>
@@ -69,14 +67,10 @@ class LayananFirestore {
         deskripsi: data['deskripsi'] as String? ?? '',
         ikon: data['ikon'] as String? ?? '',
         urutan: (data['urutan'] as num?)?.toInt() ?? 0,
-        estimasiHariMin:
-            (data['estimasiHariMin'] as num?)?.toInt() ?? 0,
-        estimasiHariMax:
-            (data['estimasiHariMax'] as num?)?.toInt() ?? 0,
+        estimasiHariMin: (data['estimasiHariMin'] as num?)?.toInt() ?? 0,
+        estimasiHariMax: (data['estimasiHariMax'] as num?)?.toInt() ?? 0,
         aktif: data['aktif'] as bool? ?? true,
-        stepsDasar: List<String>.from(
-          data['stepsDasar'] ?? const [],
-        ),
+        stepsDasar: List<String>.from(data['stepsDasar'] ?? const []),
       );
     }).toList();
   }
@@ -98,11 +92,7 @@ class LayananFirestore {
       throw Exception('Pengguna belum terautentikasi.');
     }
 
-    _validasi(
-      namaPemohon: nama,
-      serviceId: layanan,
-      pesan: isi,
-    );
+    _validasi(namaPemohon: nama, serviceId: layanan, pesan: isi);
 
     final doc = _kebutuhan.doc();
     final waktu = DateTime.now();
@@ -143,9 +133,7 @@ class LayananFirestore {
       throw Exception('Pengguna belum terautentikasi.');
     }
 
-    final snapshot = await _kebutuhan
-        .where('pemilikUid', isEqualTo: uid)
-        .get();
+    final snapshot = await _kebutuhan.where('pemilikUid', isEqualTo: uid).get();
 
     final hasil = snapshot.docs.map((doc) {
       final data = doc.data();
@@ -165,15 +153,15 @@ class LayananFirestore {
         serviceNama: data['serviceNama'] as String? ?? '',
         pesan: data['pesan'] as String? ?? '',
         dibuatPada: dibuatPada,
-        status: data['status'] as String? ??
-            KebutuhanWarga.statusMenunggu,
+        status: data['status'] as String? ?? KebutuhanWarga.statusMenunggu,
         diubahPada: _bacaTanggal(data['diubahPada']),
+        catatanAdmin: data['catatanAdmin'] as String?,
+        diprosesPada: _bacaTanggal(data['diprosesPada']),
+        diprosesOleh: data['diprosesOleh'] as String?,
       );
     }).toList();
 
-    hasil.sort(
-      (a, b) => b.dibuatPada.compareTo(a.dibuatPada),
-    );
+    hasil.sort((a, b) => b.dibuatPada.compareTo(a.dibuatPada));
 
     return hasil;
   }
@@ -206,8 +194,7 @@ class LayananFirestore {
       throw Exception('Kamu tidak memiliki akses ke kebutuhan ini.');
     }
 
-    final status = data['status'] as String? ??
-        KebutuhanWarga.statusMenunggu;
+    final status = data['status'] as String? ?? KebutuhanWarga.statusMenunggu;
 
     if (status != KebutuhanWarga.statusMenunggu) {
       throw Exception(
@@ -231,16 +218,9 @@ class LayananFirestore {
     final layanan = serviceId.trim();
     final isi = pesan.trim();
 
-    _validasi(
-      namaPemohon: nama,
-      serviceId: layanan,
-      pesan: isi,
-    );
+    _validasi(namaPemohon: nama, serviceId: layanan, pesan: isi);
 
-    final doc = await _periksaKebutuhan(
-      id: id,
-      pemilikUid: pemilikUid,
-    );
+    final doc = await _periksaKebutuhan(id: id, pemilikUid: pemilikUid);
 
     final snapshot = await doc.get();
     final data = snapshot.data()!;
@@ -268,8 +248,7 @@ class LayananFirestore {
       serviceNama: serviceNama,
       pesan: isi,
       dibuatPada: dibuatPada,
-      status: data['status'] as String? ??
-          KebutuhanWarga.statusMenunggu,
+      status: data['status'] as String? ?? KebutuhanWarga.statusMenunggu,
       diubahPada: waktuUbah,
     );
   }
@@ -279,30 +258,22 @@ class LayananFirestore {
     required String id,
     required String pemilikUid,
   }) async {
-    final doc = await _periksaKebutuhan(
-      id: id,
-      pemilikUid: pemilikUid,
-    );
+    final doc = await _periksaKebutuhan(id: id, pemilikUid: pemilikUid);
 
     await doc.delete();
   }
 
   /// Memantau kebutuhan warga secara real-time.
-  Stream<List<KebutuhanWarga>> pantauKebutuhan({
-    required String pemilikUid,
-  }) {
+  Stream<List<KebutuhanWarga>> pantauKebutuhan({required String pemilikUid}) {
     final uid = pemilikUid.trim();
 
     if (uid.isEmpty) {
-      return Stream.error(
-        Exception('Pengguna belum terautentikasi.'),
-      );
+      return Stream.error(Exception('Pengguna belum terautentikasi.'));
     }
 
-    return _kebutuhan
-        .where('pemilikUid', isEqualTo: uid)
-        .snapshots()
-        .map((snapshot) {
+    return _kebutuhan.where('pemilikUid', isEqualTo: uid).snapshots().map((
+      snapshot,
+    ) {
       final hasil = snapshot.docs.map((doc) {
         final data = doc.data();
         final dibuatPada = _bacaTanggal(data['dibuatPada']);
@@ -321,15 +292,15 @@ class LayananFirestore {
           serviceNama: data['serviceNama'] as String? ?? '',
           pesan: data['pesan'] as String? ?? '',
           dibuatPada: dibuatPada,
-          status: data['status'] as String? ??
-              KebutuhanWarga.statusMenunggu,
+          status: data['status'] as String? ?? KebutuhanWarga.statusMenunggu,
           diubahPada: _bacaTanggal(data['diubahPada']),
+          catatanAdmin: data['catatanAdmin'] as String?,
+          diprosesPada: _bacaTanggal(data['diprosesPada']),
+          diprosesOleh: data['diprosesOleh'] as String?,
         );
       }).toList();
 
-      hasil.sort(
-        (a, b) => b.dibuatPada.compareTo(a.dibuatPada),
-      );
+      hasil.sort((a, b) => b.dibuatPada.compareTo(a.dibuatPada));
 
       return hasil;
     });

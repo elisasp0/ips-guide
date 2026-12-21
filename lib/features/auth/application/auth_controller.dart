@@ -5,7 +5,7 @@ import '../../../data/providers.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../domain/entities/app_user.dart';
 
-/// Keadaan sesi autentikasi untuk UI dan guard rute (§9.1).
+/// Keadaan sesi autentikasi untuk UI dan guard rute (Â§9.1).
 ///
 /// memuat       : status autentikasi sedang diperiksa.
 /// keluar       : pengguna belum login.
@@ -38,7 +38,7 @@ class AuthState {
 
   bool get sudahMasuk => status == AuthStatus.masuk;
 
-  bool get isAdmin => user?.isAdmin ?? false;
+  bool get isAdmin => sudahMasuk && (user?.isAdmin ?? false);
 
   AuthState copyWith({
     AuthStatus? status,
@@ -75,6 +75,10 @@ class AuthController extends Notifier<AuthState> {
         debugPrint('========== AUTH STREAM ERROR ==========');
         debugPrint('ERROR: $error');
         debugPrint('STACK: $stackTrace');
+        state = const AuthState(
+          AuthStatus.keluar,
+          pesanGalat: 'Gagal memeriksa sesi. Silakan masuk kembali.',
+        );
       },
       onDone: () {
         debugPrint('AUTH STREAM SELESAI');
@@ -96,12 +100,19 @@ class AuthController extends Notifier<AuthState> {
     debugPrint('EMAIL: ${snapshot.email}');
 
     final user = snapshot.user;
+    // Refresh data yang bergantung pada identitas saat sesi berubah.
+    if (state.user?.uid != user?.uid) {
+      ref.invalidate(daftarKebutuhanProvider);
+    }
 
     if (user != null) {
       debugPrint('STATUS BERUBAH: MASUK');
       debugPrint('NAMA: ${user.nama}');
       debugPrint('ROLE ADMIN: ${user.isAdmin}');
 
+      if (state.user?.uid != user.uid) {
+        ref.invalidate(daftarKebutuhanProvider);
+      }
       state = AuthState(AuthStatus.masuk, user: user);
 
       debugPrint('AUTH STATE SEKARANG: ${state.status}');
@@ -147,6 +158,9 @@ class AuthController extends Notifier<AuthState> {
       debugPrint('NAMA: ${user.nama}');
       debugPrint('ROLE ADMIN: ${user.isAdmin}');
 
+      if (state.user?.uid != user.uid) {
+        ref.invalidate(daftarKebutuhanProvider);
+      }
       state = AuthState(AuthStatus.masuk, user: user);
 
       debugPrint('LOGIN SELESAI');
@@ -230,6 +244,7 @@ class AuthController extends Notifier<AuthState> {
 
     try {
       await ref.read(authRepositoryProvider).keluar();
+      ref.invalidate(daftarKebutuhanProvider);
 
       state = const AuthState(AuthStatus.keluar);
 

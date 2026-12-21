@@ -47,7 +47,7 @@ Map<String, int> hitungStatusKebutuhan(List<KebutuhanWarga> daftar) {
   return hasil;
 }
 
-/// H7 Sampaikan Kebutuhan — form warga (Modul Minggu 7).
+/// H7 Sampaikan Kebutuhan â€” form warga (Modul Minggu 7).
 ///
 /// Memenuhi luaran pertemuan 7:
 /// - **tiga kolom dari dua jenis input**: nama (teks), jenis layanan
@@ -58,7 +58,7 @@ Map<String, int> hitungStatusKebutuhan(List<KebutuhanWarga> daftar) {
 ///   menggunakan Cloud Firestore dan difilter berdasarkan akun warga.
 ///
 /// Halaman ini tidak menyimpan NIK/KK atau dokumen apa pun; hanya nama,
-/// layanan, dan pesan bebas (§1.4 dokumen arsitektur).
+/// layanan, dan pesan bebas (Â§1.4 dokumen arsitektur).
 class KebutuhanPage extends ConsumerStatefulWidget {
   final bool riwayat;
   final String? initialServiceId;
@@ -124,7 +124,7 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
 
   Future<void> _kirim(List<GuidanceService> layanan) async {
     final messenger = ScaffoldMessenger.of(context);
-    // Pesan lama tidak boleh menahan pesan baru (Modul Minggu 7 §4).
+    // Pesan lama tidak boleh menahan pesan baru (Modul Minggu 7 Â§4).
     messenger.hideCurrentSnackBar();
 
     if (!(_formKey.currentState?.validate() ?? false)) {
@@ -515,9 +515,9 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
                             ),
                             const SizedBox(height: 12),
                             OutlinedButton.icon(
-                              key: const Key('riwayat-coba-lagi'),
+                              key: const Key('layanan-coba-lagi'),
                               onPressed: () {
-                                ref.invalidate(daftarKebutuhanProvider);
+                                ref.invalidate(servicesProvider);
                               },
                               icon: const Icon(Icons.refresh),
                               label: const Text('Coba Lagi'),
@@ -551,7 +551,7 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
         child: Form(
           key: _formKey,
           // Pesan galat ikut diperbarui saat pengguna memperbaiki isian
-          // (Modul Minggu 7 §4) sehingga pesan lama tidak tertinggal.
+          // (Modul Minggu 7 Â§4) sehingga pesan lama tidak tertinggal.
           autovalidateMode: AutovalidateMode.onUserInteraction,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -846,7 +846,7 @@ class _KebutuhanPageState extends ConsumerState<KebutuhanPage> {
   }
 }
 
-/// Keadaan kosong daftar — dipakai sebelum ada data (Modul Minggu 6).
+/// Keadaan kosong daftar â€” dipakai sebelum ada data (Modul Minggu 6).
 class _KeadaanKosong extends StatelessWidget {
   const _KeadaanKosong();
 
@@ -940,9 +940,11 @@ class _KartuKebutuhan extends StatelessWidget {
                 Chip(
                   label: Text(kebutuhan.status),
                   visualDensity: VisualDensity.compact,
-                  backgroundColor: bisaDiubah
-                      ? theme.colorScheme.secondaryContainer
-                      : theme.colorScheme.surfaceContainerHighest,
+                  backgroundColor: kebutuhan.isDisetujui
+                      ? Colors.green.shade100
+                      : kebutuhan.isDitolak
+                      ? Colors.red.shade100
+                      : Colors.orange.shade100,
                   side: BorderSide.none,
                 ),
               ],
@@ -958,6 +960,27 @@ class _KartuKebutuhan extends StatelessWidget {
                 'Terakhir diubah: ${_waktu(kebutuhan.diubahPada!)}',
                 style: theme.textTheme.bodySmall,
               ),
+            ],
+
+            if (kebutuhan.sudahDiproses) ...[
+              const SizedBox(height: 12),
+              const Divider(),
+              Text('Catatan Admin', style: theme.textTheme.titleSmall),
+              const SizedBox(height: 4),
+              Text(
+                (kebutuhan.catatanAdmin ?? '').trim().isEmpty
+                    ? 'Tidak ada catatan tambahan.'
+                    : kebutuhan.catatanAdmin!,
+                key: Key('catatan-admin-${kebutuhan.id}'),
+                style: theme.textTheme.bodyMedium,
+              ),
+              if (kebutuhan.diprosesPada != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Diproses pada: ${_waktu(kebutuhan.diprosesPada!)}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
             ],
 
             if (bisaDiubah) ...[

@@ -1,6 +1,5 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+
 import '../../domain/entities/guidance_question.dart';
 import '../../domain/entities/guidance_service.dart';
 import '../../domain/entities/knowledge_base.dart';
@@ -23,13 +22,11 @@ import 'knowledge_base_repository.dart';
 ///
 /// Semua data divalidasi menggunakan KnowledgeBaseValidator
 /// sebelum perubahan disimpan.
-class FirestoreKnowledgeBaseRepository
-    implements KnowledgeBaseRepository {
+class FirestoreKnowledgeBaseRepository implements KnowledgeBaseRepository {
   final FirebaseFirestore _firestore;
 
-  FirestoreKnowledgeBaseRepository({
-    FirebaseFirestore? firestore,
-  }) : _firestore = firestore ?? FirebaseFirestore.instance;
+  FirestoreKnowledgeBaseRepository({FirebaseFirestore? firestore})
+    : _firestore = firestore ?? FirebaseFirestore.instance;
 
   CollectionReference<Map<String, dynamic>> get _services =>
       _firestore.collection('services');
@@ -55,15 +52,11 @@ class FirestoreKnowledgeBaseRepository
   /// Contohnya, field "aktif ", " aktif", atau field yang mengandung
   /// zero-width character akan dibaca sebagai "aktif".
   String _normalisasiNamaField(String nama) {
-    return nama
-        .replaceAll(RegExp(r'[\u200B-\u200D\uFEFF]'), '')
-        .trim();
+    return nama.replaceAll(RegExp(r'[\u200B-\u200D\uFEFF]'), '').trim();
   }
 
   /// Mengambil data dokumen dengan nama field yang sudah dinormalisasi.
-  Map<String, dynamic> _data(
-    DocumentSnapshot<Map<String, dynamic>> doc,
-  ) {
+  Map<String, dynamic> _data(DocumentSnapshot<Map<String, dynamic>> doc) {
     final raw = doc.data();
 
     if (raw == null) {
@@ -71,19 +64,6 @@ class FirestoreKnowledgeBaseRepository
         'Dokumen Firestore "${doc.id}" tidak memiliki data.',
       );
     }
-print('========== CEK NAMA FIELD ==========');
-
-for (final key in raw.keys) {
-  print(
-    'KEY=<$key> | '
-    'PANJANG=${key.length} | '
-    'KODE=${key.codeUnits} | '
-    'VALUE=${raw[key]}',
-  );
-}
-
-print('HASIL AKTIF: ${raw['aktif']}');
-print('====================================');
     final hasil = <String, dynamic>{};
 
     for (final entry in raw.entries) {
@@ -100,13 +80,6 @@ print('====================================');
   @override
   Future<List<GuidanceService>> loadServices() async {
     try {
-      final firebaseUser = FirebaseAuth.instance.currentUser;
-
-print('======= CEK FIREBASE AUTH =======');
-print('UID: ${firebaseUser?.uid}');
-print('EMAIL: ${firebaseUser?.email}');
-print('IS ANONYMOUS: ${firebaseUser?.isAnonymous}');
-print('================================');
       final snapshot = await _services.orderBy('urutan').get();
 
       final hasil = <GuidanceService>[];
@@ -128,11 +101,7 @@ print('================================');
 
       return hasil;
     } catch (e) {
-      print('ERROR LOAD SERVICES: $e');
-
-      throw KnowledgeBaseException(
-        'Gagal memuat layanan dari Firestore: $e',
-      );
+      throw KnowledgeBaseException('Gagal memuat layanan dari Firestore: $e');
     }
   }
 
@@ -142,9 +111,7 @@ print('================================');
       final serviceDoc = await _services.doc(serviceId).get();
 
       if (!serviceDoc.exists) {
-        throw KnowledgeBaseException(
-          'Layanan tidak ditemukan: $serviceId',
-        );
+        throw KnowledgeBaseException('Layanan tidak ditemukan: $serviceId');
       }
 
       // Gunakan normalisasi field yang sama dengan loadServices().
@@ -173,32 +140,33 @@ print('================================');
 
       final stepSnapshot = await _steps.get();
 
-      final questions = questionSnapshot.docs
-          .map((doc) => SeedMappers.mapQuestion(_data(doc)))
-          .toList()
-        ..sort((a, b) => a.urutan.compareTo(b.urutan));
+      final questions =
+          questionSnapshot.docs
+              .map((doc) => SeedMappers.mapQuestion(_data(doc)))
+              .toList()
+            ..sort((a, b) => a.urutan.compareTo(b.urutan));
 
-      final rules = ruleSnapshot.docs
-          .map((doc) => SeedMappers.mapRule(_data(doc)))
-          .toList()
-        ..sort((a, b) {
-          final priority = b.priority.compareTo(a.priority);
-          return priority != 0
-              ? priority
-              : a.id.compareTo(b.id);
-        });
+      final rules =
+          ruleSnapshot.docs
+              .map((doc) => SeedMappers.mapRule(_data(doc)))
+              .toList()
+            ..sort((a, b) {
+              final priority = b.priority.compareTo(a.priority);
+              return priority != 0 ? priority : a.id.compareTo(b.id);
+            });
 
       final requirements = requirementSnapshot.docs
           .map((doc) => SeedMappers.mapRequirement(_data(doc)))
           .toList();
 
-      final steps = stepSnapshot.docs
-          .map((doc) => SeedMappers.mapStep(_data(doc)))
-          .toList()
-        ..sort((a, b) {
-          final order = a.urutan.compareTo(b.urutan);
-          return order != 0 ? order : a.id.compareTo(b.id);
-        });
+      final steps =
+          stepSnapshot.docs
+              .map((doc) => SeedMappers.mapStep(_data(doc)))
+              .toList()
+            ..sort((a, b) {
+              final order = a.urutan.compareTo(b.urutan);
+              return order != 0 ? order : a.id.compareTo(b.id);
+            });
 
       final kb = KnowledgeBase(
         service: service,
@@ -207,27 +175,8 @@ print('================================');
         requirements: requirements,
         steps: steps,
       );
-      print('===== CEK PERTANYAAN KK =====');
-
-for (final q in kb.questions) {
-  print('ID: ${q.id}');
-  print('factKey: <${q.factKey}>');
-  print('KODE: ${q.factKey.codeUnits}');
-}
-
-print('=============================');
 
       final errors = KnowledgeBaseValidator.validate(kb);
-
-print('========== DETAIL VALIDASI ==========');
-print('LAYANAN: $serviceId');
-print('JUMLAH ERROR: ${errors.length}');
-
-for (final error in errors) {
-  print('ERROR VALIDASI: $error');
-}
-
-print('======================================');
 
       if (errors.isNotEmpty) {
         throw KnowledgeBaseException(
@@ -250,10 +199,7 @@ print('======================================');
   // VALIDASI
   // ------------------------------------------------------------
 
-  void _validasi(
-    KnowledgeBase kb,
-    String pesan,
-  ) {
+  void _validasi(KnowledgeBase kb, String pesan) {
     final errors = KnowledgeBaseValidator.validate(kb);
 
     if (errors.isNotEmpty) {
@@ -261,10 +207,7 @@ print('======================================');
     }
   }
 
-  KnowledgeBase _gantiAturan(
-    KnowledgeBase kb,
-    List<Rule> rules,
-  ) {
+  KnowledgeBase _gantiAturan(KnowledgeBase kb, List<Rule> rules) {
     return KnowledgeBase(
       service: kb.service,
       questions: kb.questions,
@@ -304,9 +247,7 @@ print('======================================');
   // PEMETAAN ENTITY KE FIRESTORE
   // ------------------------------------------------------------
 
-  Map<String, dynamic> _questionToMap(
-    GuidanceQuestion q,
-  ) {
+  Map<String, dynamic> _questionToMap(GuidanceQuestion q) {
     return {
       'id': q.id,
       'serviceId': q.serviceId,
@@ -319,12 +260,10 @@ print('======================================');
           {
             'value': o.value,
             'label': o.label,
-            if (o.keterangan != null)
-              'keterangan': o.keterangan,
+            if (o.keterangan != null) 'keterangan': o.keterangan,
           },
       ],
-      if (q.showIf != null)
-        'showIf': _conditionToMap(q.showIf!),
+      if (q.showIf != null) 'showIf': _conditionToMap(q.showIf!),
     };
   }
 
@@ -348,15 +287,9 @@ print('======================================');
     };
   }
 
-  Map<String, dynamic> _conditionToMap(
-    RuleCondition c,
-  ) {
+  Map<String, dynamic> _conditionToMap(RuleCondition c) {
     if (c.any != null) {
-      return {
-        'any': c.any!
-            .map(_conditionToMap)
-            .toList(),
-      };
+      return {'any': c.any!.map(_conditionToMap).toList()};
     }
 
     return {
@@ -366,9 +299,7 @@ print('======================================');
     };
   }
 
-  Map<String, dynamic> _requirementToMap(
-    Requirement r,
-  ) {
+  Map<String, dynamic> _requirementToMap(Requirement r) {
     return {
       'id': r.id,
       'nama': r.nama,
@@ -384,27 +315,18 @@ print('======================================');
   // ------------------------------------------------------------
 
   @override
-  Future<void> simpanAturan(
-    String serviceId,
-    Rule aturan,
-  ) async {
+  Future<void> simpanAturan(String serviceId, Rule aturan) async {
     if (aturan.serviceId != serviceId) {
-      throw KnowledgeBaseException(
-        'Aturan bukan milik layanan $serviceId.',
-      );
+      throw KnowledgeBaseException('Aturan bukan milik layanan $serviceId.');
     }
 
     final kb = await loadService(serviceId);
     final rules = [...kb.rules];
 
-    final index = rules.indexWhere(
-      (r) => r.id == aturan.id,
-    );
+    final index = rules.indexWhere((r) => r.id == aturan.id);
 
     if (index < 0) {
-      throw KnowledgeBaseException(
-        'Aturan ${aturan.id} tidak ditemukan.',
-      );
+      throw KnowledgeBaseException('Aturan ${aturan.id} tidak ditemukan.');
     }
 
     rules[index] = aturan;
@@ -414,9 +336,7 @@ print('======================================');
       'Perubahan aturan ${aturan.id} ditolak.',
     );
 
-    await _rules.doc(aturan.id).set(
-      _ruleToMap(aturan),
-    );
+    await _rules.doc(aturan.id).set(_ruleToMap(aturan));
   }
 
   // ------------------------------------------------------------
@@ -437,9 +357,7 @@ print('======================================');
     final kb = await loadService(serviceId);
     final questions = [...kb.questions];
 
-    final index = questions.indexWhere(
-      (q) => q.id == pertanyaan.id,
-    );
+    final index = questions.indexWhere((q) => q.id == pertanyaan.id);
 
     if (index < 0) {
       throw KnowledgeBaseException(
@@ -454,9 +372,7 @@ print('======================================');
       'Perubahan pertanyaan ${pertanyaan.id} ditolak.',
     );
 
-    await _questions.doc(pertanyaan.id).set(
-      _questionToMap(pertanyaan),
-    );
+    await _questions.doc(pertanyaan.id).set(_questionToMap(pertanyaan));
   }
 
   // ------------------------------------------------------------
@@ -464,9 +380,7 @@ print('======================================');
   // ------------------------------------------------------------
 
   @override
-  Future<void> simpanPersyaratan(
-    Requirement persyaratan,
-  ) async {
+  Future<void> simpanPersyaratan(Requirement persyaratan) async {
     final services = await loadServices();
     final daftar = <KnowledgeBase>[];
 
@@ -476,18 +390,14 @@ print('======================================');
       final kb = await loadService(service.id);
       final requirements = [...kb.requirements];
 
-      final index = requirements.indexWhere(
-        (r) => r.id == persyaratan.id,
-      );
+      final index = requirements.indexWhere((r) => r.id == persyaratan.id);
 
       if (index >= 0) {
         requirements[index] = persyaratan;
         katalogBaru ??= requirements;
       }
 
-      daftar.add(
-        _gantiPersyaratan(kb, requirements),
-      );
+      daftar.add(_gantiPersyaratan(kb, requirements));
     }
 
     if (katalogBaru == null) {
@@ -497,15 +407,10 @@ print('======================================');
     }
 
     for (final kb in daftar) {
-      _validasi(
-        kb,
-        'Perubahan persyaratan ${persyaratan.id} ditolak.',
-      );
+      _validasi(kb, 'Perubahan persyaratan ${persyaratan.id} ditolak.');
     }
 
-    await _requirements.doc(persyaratan.id).set(
-      _requirementToMap(persyaratan),
-    );
+    await _requirements.doc(persyaratan.id).set(_requirementToMap(persyaratan));
   }
 
   // ------------------------------------------------------------
@@ -513,34 +418,22 @@ print('======================================');
   // ------------------------------------------------------------
 
   @override
-  Future<void> tambahAturan(
-    String serviceId,
-    Rule aturan,
-  ) async {
+  Future<void> tambahAturan(String serviceId, Rule aturan) async {
     if (aturan.serviceId != serviceId) {
-      throw KnowledgeBaseException(
-        'Aturan bukan milik layanan $serviceId.',
-      );
+      throw KnowledgeBaseException('Aturan bukan milik layanan $serviceId.');
     }
 
     final kb = await loadService(serviceId);
 
     if (kb.rules.any((r) => r.id == aturan.id)) {
-      throw KnowledgeBaseException(
-        'ID aturan ${aturan.id} sudah digunakan.',
-      );
+      throw KnowledgeBaseException('ID aturan ${aturan.id} sudah digunakan.');
     }
 
     final rules = [...kb.rules, aturan];
 
-    _validasi(
-      _gantiAturan(kb, rules),
-      'Aturan ${aturan.id} ditolak.',
-    );
+    _validasi(_gantiAturan(kb, rules), 'Aturan ${aturan.id} ditolak.');
 
-    await _rules.doc(aturan.id).set(
-      _ruleToMap(aturan),
-    );
+    await _rules.doc(aturan.id).set(_ruleToMap(aturan));
   }
 
   // ------------------------------------------------------------
@@ -566,26 +459,19 @@ print('======================================');
       );
     }
 
-    if (kb.questions.any(
-      (q) => q.factKey == pertanyaan.factKey,
-    )) {
+    if (kb.questions.any((q) => q.factKey == pertanyaan.factKey)) {
       throw KnowledgeBaseException(
         'factKey ${pertanyaan.factKey} sudah digunakan.',
       );
     }
 
-    final questions = [
-      ...kb.questions,
-      pertanyaan,
-    ];
+    final questions = [...kb.questions, pertanyaan];
 
     _validasi(
       _gantiPertanyaan(kb, questions),
       'Pertanyaan ${pertanyaan.id} ditolak.',
     );
 
-    await _questions.doc(pertanyaan.id).set(
-      _questionToMap(pertanyaan),
-    );
+    await _questions.doc(pertanyaan.id).set(_questionToMap(pertanyaan));
   }
 }

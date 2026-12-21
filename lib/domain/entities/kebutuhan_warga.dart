@@ -1,11 +1,11 @@
-
-/// Kebutuhan/permintaan yang dikirim warga lewat H7.
+/// Kebutuhan atau pengajuan yang dikirim oleh warga.
 ///
-/// Data berisi identitas pemohon, layanan, dan pesan kebutuhan.
-/// Mendukung fitur Edit dan Hapus pada Minggu 11.
+/// Mendukung pengiriman, edit, hapus, serta proses
+/// persetujuan dan penolakan oleh Admin pada Minggu 15.
 class KebutuhanWarga {
-  /// Status awal setiap kebutuhan baru.
   static const String statusMenunggu = 'Menunggu';
+  static const String statusDisetujui = 'Disetujui';
+  static const String statusDitolak = 'Ditolak';
 
   final String id;
   final String pemilikUid;
@@ -15,12 +15,20 @@ class KebutuhanWarga {
   final String pesan;
   final DateTime dibuatPada;
 
-  /// Status kebutuhan warga.
+  /// Status pengajuan kebutuhan warga.
   final String status;
 
   /// Waktu terakhir kebutuhan diperbarui.
-  /// Bernilai null jika belum pernah diedit.
   final DateTime? diubahPada;
+
+  /// Catatan persetujuan atau alasan penolakan Admin.
+  final String? catatanAdmin;
+
+  /// Waktu pengajuan diproses oleh Admin.
+  final DateTime? diprosesPada;
+
+  /// UID Admin yang memproses pengajuan.
+  final String? diprosesOleh;
 
   const KebutuhanWarga({
     required this.id,
@@ -32,8 +40,24 @@ class KebutuhanWarga {
     required this.dibuatPada,
     this.status = statusMenunggu,
     this.diubahPada,
+    this.catatanAdmin,
+    this.diprosesPada,
+    this.diprosesOleh,
   });
 
-  /// Hanya kebutuhan berstatus Menunggu yang dapat diubah/dihapus.
+  /// Hanya kebutuhan berstatus Menunggu yang dapat
+  /// diubah atau dihapus oleh warga.
   bool get bisaDiubah => status == statusMenunggu;
+
+  /// Memeriksa apakah pengajuan masih menunggu.
+  bool get isMenunggu => status == statusMenunggu;
+
+  /// Memeriksa apakah pengajuan sudah disetujui.
+  bool get isDisetujui => status == statusDisetujui;
+
+  /// Memeriksa apakah pengajuan sudah ditolak.
+  bool get isDitolak => status == statusDitolak;
+
+  /// Memeriksa apakah pengajuan sudah diproses.
+  bool get sudahDiproses => isDisetujui || isDitolak;
 }

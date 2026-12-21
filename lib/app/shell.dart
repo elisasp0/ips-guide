@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/layout/responsive.dart';
+import '../features/auth/application/auth_controller.dart';
 
-/// Kerangka navigasi adaptif — Minggu 12.
-/// Mobile (<600 px): NavigationBar.
-/// Web (>=600 px): NavigationRail.
-///
-/// Menu utama: Beranda, Layanan, Panduan, dan Riwayat.
-class AdaptiveShell extends StatelessWidget {
+/// Kerangka navigasi adaptif IPS-Guide.
+/// Mobile: NavigationBar.
+/// Web: NavigationRail.
+/// Menu Admin hanya tersedia untuk akun Admin.
+class AdaptiveShell extends ConsumerWidget {
   final int selectedIndex;
   final Widget child;
 
@@ -37,8 +38,6 @@ class AdaptiveShell extends StatelessWidget {
       icon: Icons.route_outlined,
       selected: Icons.route,
     ),
-
-    // Minggu 12 — Menu Riwayat Kebutuhan.
     (
       path: '/riwayat',
       label: 'Riwayat',
@@ -47,12 +46,29 @@ class AdaptiveShell extends StatelessWidget {
     ),
   ];
 
-  void _go(BuildContext context, int index) =>
-      context.go(_destinations[index].path);
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final lebar = MediaQuery.sizeOf(context).width;
+    final auth = ref.watch(authControllerProvider);
+
+    final isAdmin = auth.status == AuthStatus.masuk && auth.isAdmin;
+
+    final destinations = [
+      ..._destinations,
+      if (isAdmin)
+        (
+          path: '/admin',
+          label: 'Admin',
+          icon: Icons.admin_panel_settings_outlined,
+          selected: Icons.admin_panel_settings,
+        ),
+    ];
+
+    final indexAktif = selectedIndex.clamp(0, destinations.length - 1);
+
+    void bukaMenu(int index) {
+      context.go(destinations[index].path);
+    }
 
     // Tampilan web atau layar lebar.
     if (lebar >= kResponsiveBreakpoint) {
@@ -60,11 +76,11 @@ class AdaptiveShell extends StatelessWidget {
         body: Row(
           children: [
             NavigationRail(
-              selectedIndex: selectedIndex.clamp(0, _destinations.length - 1),
-              onDestinationSelected: (i) => _go(context, i),
+              selectedIndex: indexAktif,
+              onDestinationSelected: bukaMenu,
               labelType: NavigationRailLabelType.all,
               destinations: [
-                for (final d in _destinations)
+                for (final d in destinations)
                   NavigationRailDestination(
                     icon: Icon(d.icon),
                     selectedIcon: Icon(d.selected),
@@ -83,10 +99,10 @@ class AdaptiveShell extends StatelessWidget {
     return Scaffold(
       body: child,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex.clamp(0, _destinations.length - 1),
-        onDestinationSelected: (i) => _go(context, i),
+        selectedIndex: indexAktif,
+        onDestinationSelected: bukaMenu,
         destinations: [
-          for (final d in _destinations)
+          for (final d in destinations)
             NavigationDestination(
               icon: Icon(d.icon),
               selectedIcon: Icon(d.selected),

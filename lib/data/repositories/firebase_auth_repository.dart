@@ -1,3 +1,4 @@
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -11,11 +12,9 @@ class FirebaseAuthRepository implements AuthRepository {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
 
-  FirebaseAuthRepository({
-    FirebaseAuth? auth,
-    FirebaseFirestore? firestore,
-  })  : _auth = auth ?? FirebaseAuth.instance,
-        _firestore = firestore ?? FirebaseFirestore.instance;
+  FirebaseAuthRepository({FirebaseAuth? auth, FirebaseFirestore? firestore})
+    : _auth = auth ?? FirebaseAuth.instance,
+      _firestore = firestore ?? FirebaseFirestore.instance;
 
   @override
   String? get petunjukDemo => null;
@@ -23,45 +22,77 @@ class FirebaseAuthRepository implements AuthRepository {
   /// Memantau perubahan autentikasi dan profil Firestore.
   @override
   Stream<AuthSnapshot> get authStateChanges {
-    return _auth.authStateChanges().asyncExpand((firebaseUser) {
-      if (firebaseUser == null) {
-        return Stream<AuthSnapshot>.value(
-          const AuthSnapshot.keluar(),
+    late StreamController<AuthSnapshot> controller;
+    StreamSubscription<User?>? authSubscription;
+    StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
+    profileSubscription;
+    var generation = 0;
+
+    controller = StreamController<AuthSnapshot>(
+      onListen: () {
+        authSubscription = _auth.authStateChanges().listen(
+          (firebaseUser) {
+            final current = ++generation;
+            final previous = profileSubscription;
+            profileSubscription = null;
+            if (previous != null) unawaited(previous.cancel());
+            if (firebaseUser == null) {
+              controller.add(const AuthSnapshot.keluar());
+              return;
+            }
+            profileSubscription = _firestore
+                .collection('users')
+                .doc(firebaseUser.uid)
+                .snapshots()
+                .listen(
+                  (snapshot) {
+                    if (current != generation ||
+                        controller.isClosed ||
+                        _auth.currentUser?.uid != firebaseUser.uid) {
+                      return;
+                    }
+                    final data = snapshot.data();
+                    final nama = data?['nama'];
+                    if (nama is! String || nama.trim().isEmpty) {
+                      controller.add(
+                        AuthSnapshot.tanpaProfil(firebaseUser.email ?? ''),
+                      );
+                      return;
+                    }
+                    controller.add(
+                      AuthSnapshot.masuk(
+                        AppUser(
+                          uid: firebaseUser.uid,
+                          email: firebaseUser.email ?? '',
+                          nama: nama,
+                          role: data?['role'] == 'admin'
+                              ? UserRole.admin
+                              : UserRole.warga,
+                        ),
+                      ),
+                    );
+                  },
+                  onError: (Object error, StackTrace stack) {
+                    if (current == generation &&
+                        !controller.isClosed &&
+                        _auth.currentUser?.uid == firebaseUser.uid) {
+                      controller.addError(error, stack);
+                    }
+                  },
+                );
+          },
+          onError: (Object error, StackTrace stack) {
+            if (!controller.isClosed) controller.addError(error, stack);
+          },
         );
-      }
-
-      return _firestore
-          .collection('users')
-          .doc(firebaseUser.uid)
-          .snapshots()
-          .map((snapshot) {
-        if (!snapshot.exists || snapshot.data() == null) {
-          return AuthSnapshot.tanpaProfil(
-            firebaseUser.email ?? '',
-          );
-        }
-
-        final data = snapshot.data()!;
-        final nama = data['nama'];
-
-        if (nama is! String || nama.trim().isEmpty) {
-          return AuthSnapshot.tanpaProfil(
-            firebaseUser.email ?? '',
-          );
-        }
-
-        return AuthSnapshot.masuk(
-          AppUser(
-            uid: firebaseUser.uid,
-            email: firebaseUser.email ?? '',
-            nama: nama,
-            role: data['role'] == 'admin'
-                ? UserRole.admin
-                : UserRole.warga,
-          ),
-        );
-      });
-    });
+      },
+      onCancel: () async {
+        generation++;
+        await authSubscription?.cancel();
+        await profileSubscription?.cancel();
+      },
+    );
+    return controller.stream;
   }
 
   /// Login menggunakan Firebase Authentication.
@@ -82,9 +113,7 @@ class FirebaseAuthRepository implements AuthRepository {
       final firebaseUser = credential.user;
 
       if (firebaseUser == null) {
-        throw const AuthException(
-          AuthErrorCode.galatTakDikenal,
-        );
+        throw const AuthException(AuthErrorCode.galatTakDikenal);
       }
 
       debugPrint('AUTH BERHASIL');
@@ -126,9 +155,7 @@ class FirebaseAuthRepository implements AuthRepository {
       final firebaseUser = credential.user;
 
       if (firebaseUser == null) {
-        throw const AuthException(
-          AuthErrorCode.galatTakDikenal,
-        );
+        throw const AuthException(AuthErrorCode.galatTakDikenal);
       }
 
       final user = AppUser(
@@ -138,10 +165,7 @@ class FirebaseAuthRepository implements AuthRepository {
         role: UserRole.warga,
       );
 
-      await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .set({
+      await _firestore.collection('users').doc(user.uid).set({
         'uid': user.uid,
         'email': user.email,
         'nama': user.nama,
@@ -184,18 +208,14 @@ class FirebaseAuthRepository implements AuthRepository {
       debugPrint('DOKUMEN ADA: ${doc.exists}');
 
       if (!doc.exists || doc.data() == null) {
-        throw const AuthException(
-          AuthErrorCode.profilTidakDitemukan,
-        );
+        throw const AuthException(AuthErrorCode.profilTidakDitemukan);
       }
 
       final data = doc.data()!;
       final nama = data['nama'];
 
       if (nama is! String || nama.trim().isEmpty) {
-        throw const AuthException(
-          AuthErrorCode.profilTidakDitemukan,
-        );
+        throw const AuthException(AuthErrorCode.profilTidakDitemukan);
       }
 
       debugPrint('PROFIL BERHASIL DIBACA');
@@ -206,9 +226,7 @@ class FirebaseAuthRepository implements AuthRepository {
         uid: firebaseUser.uid,
         email: firebaseUser.email ?? '',
         nama: nama,
-        role: data['role'] == 'admin'
-            ? UserRole.admin
-            : UserRole.warga,
+        role: data['role'] == 'admin' ? UserRole.admin : UserRole.warga,
       );
     } on FirebaseException catch (e) {
       debugPrint('========== FIRESTORE PROFILE ERROR =====');
@@ -224,42 +242,28 @@ class FirebaseAuthRepository implements AuthRepository {
   AuthException _terjemahkanGalat(FirebaseAuthException e) {
     switch (e.code) {
       case 'invalid-email':
-        return const AuthException(
-          AuthErrorCode.emailTidakValid,
-        );
+        return const AuthException(AuthErrorCode.emailTidakValid);
 
       case 'email-already-in-use':
-        return const AuthException(
-          AuthErrorCode.emailSudahTerdaftar,
-        );
+        return const AuthException(AuthErrorCode.emailSudahTerdaftar);
 
       case 'weak-password':
-        return const AuthException(
-          AuthErrorCode.kataSandiLemah,
-        );
+        return const AuthException(AuthErrorCode.kataSandiLemah);
 
       case 'too-many-requests':
-        return const AuthException(
-          AuthErrorCode.terlaluBanyakPercobaan,
-        );
+        return const AuthException(AuthErrorCode.terlaluBanyakPercobaan);
 
       case 'network-request-failed':
-        return const AuthException(
-          AuthErrorCode.tanpaKoneksi,
-        );
+        return const AuthException(AuthErrorCode.tanpaKoneksi);
 
       case 'wrong-password':
       case 'user-not-found':
       case 'invalid-credential':
       case 'invalid-login-credentials':
-        return const AuthException(
-          AuthErrorCode.kredensialSalah,
-        );
+        return const AuthException(AuthErrorCode.kredensialSalah);
 
       default:
-        return const AuthException(
-          AuthErrorCode.galatTakDikenal,
-        );
+        return const AuthException(AuthErrorCode.galatTakDikenal);
     }
   }
 
